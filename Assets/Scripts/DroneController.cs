@@ -3,9 +3,9 @@ using UnityEngine.InputSystem;
 
 public class DroneController : MonoBehaviour
 {
-    [Header("Drone Physics")]
+    [Header("Drone Physics")]   
     [SerializeField] private float mass = 1.0f;
-    [SerializeField] private float gravity = 9.81f;
+    // [SerializeField] private float gravity = 9.81f;
     
     [Header("Thrust Settings")]
     [SerializeField] private float maxThrust = 20.0f;
