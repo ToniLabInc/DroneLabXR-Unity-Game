@@ -2,16 +2,14 @@ using UnityEngine;
 
 public class GameManager : MonoBehaviour
 {
-    // This makes the GameManager a "Singleton", meaning any script can easily find it without linking it in the Inspector.
-    public static GameManager instance; 
+    public static GameManager instance;
 
     [Header("Score Settings")]
     public int currentScore = 0;
-    public int maxScore = 10; // Change this to the total number of rings in your level
+    public int maxScore = 10;
 
     void Awake()
     {
-        // Set up the Singleton
         if (instance == null)
         {
             instance = this;
@@ -22,13 +20,47 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Other scripts will call this function to add points
+    void Start()
+    {
+        // Create a session on the dlxr-api, then start telemetry + send "launched"
+        if (SessionManager.instance != null)
+        {
+            SessionManager.instance.CreateSession(
+                onSuccess: (sessionId) =>
+                {
+                    Debug.Log($"[GameManager] Session ready: {sessionId}");
+
+                    // Start streaming telemetry over WebSocket
+                    if (TelemetryStreamer.instance != null)
+                        TelemetryStreamer.instance.StartStreaming();
+
+                    // Send the "launched" xAPI statement
+                    if (XAPI.instance != null)
+                        XAPI.instance.SendLaunched();
+                },
+                onError: (error) =>
+                {
+                    Debug.LogWarning($"[GameManager] Failed to create session: {error}. Continuing offline.");
+
+                    // Still send xAPI locally even if session creation failed
+                    if (XAPI.instance != null)
+                        XAPI.instance.SendLaunched();
+                }
+            );
+        }
+        else
+        {
+            Debug.LogWarning("[GameManager] No SessionManager in scene. Running without session tracking.");
+            if (XAPI.instance != null)
+                XAPI.instance.SendLaunched();
+        }
+    }
+
     public void AddPoint()
     {
         currentScore++;
         Debug.Log("Score is now: " + currentScore + " / " + maxScore);
 
-        // Check if the player has collected everything
         if (currentScore >= maxScore)
         {
             LevelComplete();
@@ -37,7 +69,23 @@ public class GameManager : MonoBehaviour
 
     private void LevelComplete()
     {
-        // This is where the "End Screen" logic will go
         Debug.Log("LEVEL COMPLETE! Final Score: " + currentScore + " out of " + maxScore);
+
+        // Send the "completed" xAPI statement
+        if (XAPI.instance != null)
+            XAPI.instance.SendCompleted(currentScore, maxScore);
+
+        // Stop telemetry streaming
+        if (TelemetryStreamer.instance != null)
+            TelemetryStreamer.instance.StopStreaming();
+
+        // End the session on dlxr-api (sends score)
+        if (SessionManager.instance != null)
+        {
+            SessionManager.instance.EndSession(currentScore,
+                onSuccess: (_) => Debug.Log("[GameManager] Session ended on server."),
+                onError: (err) => Debug.LogWarning($"[GameManager] Failed to end session: {err}")
+            );
+        }
     }
 }

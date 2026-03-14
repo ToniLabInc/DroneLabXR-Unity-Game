@@ -49,5 +49,8 @@ public class DroneBorderControl : MonoBehaviour
         }
 
         Debug.Log("Drone hit the border! Resetting to origin.");
+        
+        if (XAPI.instance != null)
+            XAPI.instance.SendBorderHit();
     }
 }
