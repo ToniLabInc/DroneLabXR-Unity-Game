@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
@@ -87,5 +88,7 @@ public class GameManager : MonoBehaviour
                 onError: (err) => Debug.LogWarning($"[GameManager] Failed to end session: {err}")
             );
         }
+        
+        SceneManager.LoadScene("Menu");
     }
 }
