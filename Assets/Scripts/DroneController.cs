@@ -13,9 +13,9 @@ public class DroneController : MonoBehaviour
     [SerializeField] private float thrustResponseTime = 0.1f;
     
     [Header("Movement Settings")]
-    [SerializeField] private float maxTiltAngle = 30.0f;
-    [SerializeField] private float tiltResponseTime = 0.15f;
-    [SerializeField] private float lateralForceMultiplier = 15.0f;
+    [SerializeField] private float maxTiltAngle = 45.0f;
+    [SerializeField] private float tiltResponseTime = 0.05f;
+    [SerializeField] private float lateralForceMultiplier = 30.0f;
     
     [Header("Rotation Settings")]
     [SerializeField] private float yawSpeed = 90.0f; // Degrees per second
@@ -160,8 +160,8 @@ public class DroneController : MonoBehaviour
         }
 
         targetThrust = hoverThrust + (throttleInput * (maxThrust - hoverThrust));
-        targetPitchTilt = -pitchInput * maxTiltAngle; // Negative for intuitive controls
-        targetRollTilt = rollInput * maxTiltAngle;
+        targetPitchTilt = pitchInput * maxTiltAngle; // Negative for intuitive controls
+        targetRollTilt = -rollInput * maxTiltAngle;
         targetYaw += yawInput * yawSpeed * Time.deltaTime;
     }
 
@@ -183,13 +183,13 @@ public class DroneController : MonoBehaviour
         // Apply forces based on tilt (simulating how drones move by tilting)
         if (Mathf.Abs(currentPitchTilt) > 0.1f)
         {
-            float pitchForce = -currentPitchTilt / maxTiltAngle * lateralForceMultiplier;
+            float pitchForce = currentPitchTilt / maxTiltAngle * lateralForceMultiplier;
             rb.AddRelativeForce(Vector3.forward * pitchForce, ForceMode.Acceleration);
         }
         
         if (Mathf.Abs(currentRollTilt) > 0.1f)
         {
-            float rollForce = currentRollTilt / maxTiltAngle * lateralForceMultiplier;
+            float rollForce = -currentRollTilt / maxTiltAngle * lateralForceMultiplier;
             rb.AddRelativeForce(Vector3.right * rollForce, ForceMode.Acceleration);
         }
     }
@@ -217,7 +217,7 @@ public class DroneController : MonoBehaviour
         // Update drone's visual rotation to match tilt and yaw
         // Use a combination of physics-based rotation and visual tilt
         Quaternion targetRotation = Quaternion.Euler(currentPitchTilt, currentYaw, currentRollTilt);
-        rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRotation, Time.fixedDeltaTime * 10f));
+        rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRotation, Time.fixedDeltaTime * 20f));
     }
 
     // Optional: Gizmos for debugging
