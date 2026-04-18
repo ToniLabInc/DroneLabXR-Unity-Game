@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 
 public class GameManager : MonoBehaviour
 {
@@ -8,6 +9,9 @@ public class GameManager : MonoBehaviour
     [Header("Score Settings")]
     public int currentScore = 0;
     public int maxScore = 10;
+    
+    [Header("UI Settings")]
+    public TextMeshProUGUI instructionText;
 
     void Awake()
     {
@@ -54,6 +58,14 @@ public class GameManager : MonoBehaviour
             Debug.LogWarning("[GameManager] No SessionManager in scene. Running without session tracking.");
             if (XAPI.instance != null)
                 XAPI.instance.SendLaunched();
+        }
+    }
+    
+    public void ShowInstruction(string message)
+    {
+        if (instructionText != null)
+        {
+            instructionText.text = message;
         }
     }
 

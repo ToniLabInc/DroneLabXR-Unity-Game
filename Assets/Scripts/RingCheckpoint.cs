@@ -9,7 +9,11 @@ public class RingCheckpoint : MonoBehaviour
     [Header("Detection Settings")]
     public string droneTag = "Player";
 
-    private bool hasPassed = false; 
+    private bool hasPassed = false;
+    
+    [Header("UI Instructions")]
+    [Tooltip("Type a message here ONLY for the first ring!")]
+    public string newInstructionMessage = "";
 
     void Start()
     {
@@ -19,6 +23,11 @@ public class RingCheckpoint : MonoBehaviour
         }
 
         ringRenderer.material.color = Color.red;
+        
+        if (!string.IsNullOrEmpty(newInstructionMessage) && GameManager.instance != null)
+        {
+            GameManager.instance.ShowInstruction(newInstructionMessage);
+        }
     }
 
     void OnTriggerEnter(Collider other)
