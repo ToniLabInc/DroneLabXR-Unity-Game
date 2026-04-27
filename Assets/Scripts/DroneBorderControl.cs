@@ -9,6 +9,8 @@ public class DroneBorderControl : MonoBehaviour
     [Tooltip("The tag assigned to your border objects.")]
     public string borderTag = "WorldBorder";
 
+    public string environmentTag = "WorldEnvironment";
+
     private Rigidbody rb;
 
     void Start()
@@ -29,7 +31,7 @@ public class DroneBorderControl : MonoBehaviour
     // Use this if your borders are solid physical Colliders
     void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag(borderTag))
+        if (collision.gameObject.CompareTag(borderTag) || collision.gameObject.CompareTag(environmentTag))
         {
             ResetDrone();
         }
