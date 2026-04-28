@@ -76,6 +76,11 @@ public class DroneController : MonoBehaviour
         // Initialize to hover thrust
         currentThrust = hoverThrust;
         targetThrust = hoverThrust;
+        
+        currentYRotation = transform.eulerAngles.y;
+        
+        currentYaw = currentYRotation;
+        targetYaw = currentYRotation;
     }
 
     private void OnEnable()

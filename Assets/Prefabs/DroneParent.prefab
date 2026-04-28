@@ -141,7 +141,6 @@ GameObject:
   - component: {fileID: 832233733292169698}
   - component: {fileID: 8695383870180981721}
   - component: {fileID: 2391296931507781421}
-  - component: {fileID: 2457247476435341478}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: Untagged
@@ -267,19 +266,6 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!114 &2457247476435341478
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3734695337106749239}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a39999fb455d1ba9c89ebb21271376ff, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
-  angle: 7
 --- !u!1001 &6474873348841857937
 PrefabInstance:
   m_ObjectHideFlags: 0
