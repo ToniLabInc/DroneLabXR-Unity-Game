@@ -1,6 +1,6 @@
+using System;
 using System.Collections;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -47,19 +47,7 @@ public class FollowMissionManager : MonoBehaviour
     [Header("HUD / Feedback")]
     [Tooltip("Optional TextMeshPro component to display mission status.")]
     public TMPro.TextMeshProUGUI statusText;
-
-    // ─────────────────────────────────────────────
-    //  Events
-    // ─────────────────────────────────────────────
-
-    [Header("Events")]
-    public UnityEvent onMissionStart;
-    public UnityEvent onMissionSuccess;
-    public UnityEvent onMissionFail;
-    public UnityEvent onMissionRestart;
-    public UnityEvent onPlayerInRange;
-    public UnityEvent onPlayerOutOfRange;
-
+    
     // ─────────────────────────────────────────────
     //  Public state
     // ─────────────────────────────────────────────
@@ -128,7 +116,6 @@ public class FollowMissionManager : MonoBehaviour
         _playerWasInRange = true;
 
         Debug.Log("[FollowMissionManager] Mission started: follow the enemy drone!");
-        onMissionStart?.Invoke();
     }
 
     private void HandleRangeTracking(bool playerInRange)
@@ -140,7 +127,6 @@ public class FollowMissionManager : MonoBehaviour
             if (_playerWasInRange)
             {
                 _playerWasInRange = false;
-                onPlayerOutOfRange?.Invoke();
                 Debug.LogWarning("[FollowMissionManager] Player left follow range!");
             }
 
@@ -153,7 +139,6 @@ public class FollowMissionManager : MonoBehaviour
             {
                 _playerWasInRange = true;
                 _outOfRangeTimer  = 0f;
-                onPlayerInRange?.Invoke();
                 Debug.Log("[FollowMissionManager] Player back in range.");
             }
         }
@@ -182,7 +167,7 @@ public class FollowMissionManager : MonoBehaviour
 
         State = MissionState.Success;
         Debug.Log("[FollowMissionManager] Mission SUCCESS!");
-        onMissionSuccess?.Invoke();
+        SceneManager.LoadScene("Menu");
     }
 
     /// <summary>
@@ -194,11 +179,9 @@ public class FollowMissionManager : MonoBehaviour
 
         State = MissionState.Failed;
         Debug.LogWarning($"[FollowMissionManager] Mission FAILED — Reason: {reason}");
-        onMissionFail?.Invoke();
 
         StartCoroutine(RestartAfterDelay());
     }
-
     // ─────────────────────────────────────────────
     //  Restart
     // ─────────────────────────────────────────────
@@ -236,8 +219,6 @@ public class FollowMissionManager : MonoBehaviour
             enemyDroneWaypoint.ResetRoute();
 
         Debug.Log("[FollowMissionManager] Mission reset in-place.");
-        onMissionRestart?.Invoke();
-
         StartMission();
     }
 

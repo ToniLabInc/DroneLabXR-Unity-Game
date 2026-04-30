@@ -10,6 +10,11 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene("Mission1"); 
     }
 
+    public void LoadMission2()
+    {
+        SceneManager.LoadScene("Mission2");
+    }
+
     public void QuitGame()
     {
         // This closes the game

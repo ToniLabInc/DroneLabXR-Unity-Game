@@ -18,7 +18,7 @@ public class DroneBorderControl : MonoBehaviour
         // Get the Rigidbody component attached to the drone
         rb = GetComponent<Rigidbody>();
     }
-
+    
     // Use this if your borders are Trigger Colliders (Recommended)
     void OnTriggerEnter(Collider other)
     {
@@ -52,7 +52,5 @@ public class DroneBorderControl : MonoBehaviour
 
         Debug.Log("Drone hit the border! Resetting to origin.");
         
-        if (XAPI.instance != null)
-            XAPI.instance.SendBorderHit();
     }
 }

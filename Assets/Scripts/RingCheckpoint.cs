@@ -40,9 +40,6 @@ public class RingCheckpoint : MonoBehaviour
             if (GameManager.instance != null)
             {
                 GameManager.instance.AddPoint();
-                
-                if (XAPI.instance != null)
-                    XAPI.instance.SendPassedCheckpoint(gameObject.name, GameManager.instance.currentScore, GameManager.instance.maxScore);
             }
             else
             {

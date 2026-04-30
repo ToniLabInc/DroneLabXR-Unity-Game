@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Attach this to the Enemy Drone GameObject.
@@ -173,6 +174,7 @@ public class EnemyDroneWaypoint : MonoBehaviour
                 {
                     _routeCompleted = true;
                     Debug.Log("[EnemyDroneWaypoint] Route completed.");
+                    SceneManager.LoadScene("Menu");
                     return;
                 }
                 _currentIndex++;
