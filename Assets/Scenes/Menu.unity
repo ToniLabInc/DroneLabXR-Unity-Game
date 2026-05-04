@@ -405,6 +405,7 @@ GameObject:
   - component: {fileID: 531776210}
   - component: {fileID: 531776209}
   - component: {fileID: 531776208}
+  - component: {fileID: 531776211}
   m_Layer: 5
   m_Name: Mission1
   m_TagString: Untagged
@@ -526,6 +527,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 531776206}
   m_CullTransparentMesh: 1
+--- !u!114 &531776211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531776206}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65eacaa125554120d8f94149b0adaf06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FancyButton
+  hoverScale: 1.1
+  clickScale: 0.95
+  animationSpeed: 15
 --- !u!1 &730136644
 GameObject:
   m_ObjectHideFlags: 0
@@ -538,6 +554,7 @@ GameObject:
   - component: {fileID: 730136648}
   - component: {fileID: 730136647}
   - component: {fileID: 730136646}
+  - component: {fileID: 730136649}
   m_Layer: 5
   m_Name: Mission2
   m_TagString: Untagged
@@ -659,6 +676,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 730136644}
   m_CullTransparentMesh: 1
+--- !u!114 &730136649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730136644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65eacaa125554120d8f94149b0adaf06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FancyButton
+  hoverScale: 1.1
+  clickScale: 0.95
+  animationSpeed: 15
 --- !u!1 &1314354870
 GameObject:
   m_ObjectHideFlags: 0
@@ -671,6 +703,7 @@ GameObject:
   - component: {fileID: 1314354874}
   - component: {fileID: 1314354873}
   - component: {fileID: 1314354872}
+  - component: {fileID: 1314354875}
   m_Layer: 5
   m_Name: Quit
   m_TagString: Untagged
@@ -792,6 +825,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1314354870}
   m_CullTransparentMesh: 1
+--- !u!114 &1314354875
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1314354870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65eacaa125554120d8f94149b0adaf06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FancyButton
+  hoverScale: 1.1
+  clickScale: 0.95
+  animationSpeed: 15
 --- !u!1 &1602144752
 GameObject:
   m_ObjectHideFlags: 0
