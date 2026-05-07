@@ -177,6 +177,34 @@
                     "isPartOfComposite": false
                 }
             ]
+        },
+        {
+            "name": "DroneMetaQuest",
+            "id": "dd66dac1-438b-4300-bca8-4128f93e8cae",
+            "actions": [
+                {
+                    "name": "New action",
+                    "type": "Value",
+                    "id": "b0833af4-8ddb-46b9-8eaa-ab52cf3b8091",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "8c02cdce-ab84-4dba-a466-48b9afd665e1",
+                    "path": "",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "New action",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
         }
     ],
     "controlSchemes": []

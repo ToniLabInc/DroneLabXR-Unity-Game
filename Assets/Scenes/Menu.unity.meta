@@ -1,7 +1,14 @@
 fileFormatVersion: 2
-guid: 9242633684afea1f79b7d4c82b82f6c5
+guid: 94437d8bcf65ca72cb3530aeb0d19377
 DefaultImporter:
   externalObjects: {}
   userData: 
   assetBundleName: 
   assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 197251
+  packageName: Simple Garage
+  packageVersion: 1.0
+  assetPath: Assets/Simple Garage/Scenes/Garage Scene.unity
+  uploadId: 438190

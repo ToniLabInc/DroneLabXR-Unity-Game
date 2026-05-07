@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Attach this to any persistent GameObject (e.g. "MissionManager").
@@ -47,6 +48,14 @@ public class FollowMissionManager : MonoBehaviour
     [Header("HUD / Feedback")]
     [Tooltip("Optional TextMeshPro component to display mission status.")]
     public TMPro.TextMeshProUGUI statusText;
+    
+    [Header("Input Settings")]
+    [Tooltip("Drag the MenuButton input action here")]
+    public InputActionReference menuButton;
+    
+    [Header("Scene Settings")]
+    [Tooltip("Type the EXACT name of your Main Menu scene here")]
+    public string mainMenuSceneName = "Menu";
     
     // ─────────────────────────────────────────────
     //  Public state
@@ -167,7 +176,7 @@ public class FollowMissionManager : MonoBehaviour
 
         State = MissionState.Success;
         Debug.Log("[FollowMissionManager] Mission SUCCESS!");
-        SceneManager.LoadScene("Menu");
+        SceneManager.LoadScene(mainMenuSceneName);
     }
 
     /// <summary>
@@ -248,7 +257,36 @@ public class FollowMissionManager : MonoBehaviour
         }
     }
 
+    private void OnEnable()
+    {
+        if (menuButton != null)
+        {
+            menuButton.action.Enable();
+            menuButton.action.performed += GoToMainMenu; 
+        }
+    }
 
+    private void OnDisable()
+    {
+        if (menuButton != null)
+        {
+            menuButton.action.Disable();
+            menuButton.action.performed -= GoToMainMenu; 
+        }
+    }
+
+    private void GoToMainMenu(InputAction.CallbackContext context)
+    {
+        Debug.Log("B Button Pressed! Loading Main Menu...");
+        
+        // Optional: If you ever pause your game using Time.timeScale = 0, 
+        // you MUST reset it to 1 before loading a new scene, or the menu will be frozen!
+        Time.timeScale = 1f; 
+
+        // Load the scene
+        SceneManager.LoadScene(mainMenuSceneName);
+    }
+    
     // ─────────────────────────────────────────────
     //  Gizmos
     // ─────────────────────────────────────────────

@@ -8,6 +8,7 @@ public class HoverCheckpoint : MonoBehaviour
     public float requiredHoverTime = 3f;
     private float currentTime = 0f;
     private bool isFinished = false; 
+    private bool isPlayerInside = false; // NEW: Tracks if the drone is inside
 
     [Header("Next Objective")]
     public GameObject nextCheckpoint;
@@ -24,29 +25,26 @@ public class HoverCheckpoint : MonoBehaviour
     {
         myRenderer = GetComponent<Renderer>();
 
-        // When this box turns on, update the instructions on screen!
         if (instructionText != null)
         {
             instructionText.text = customInstruction;
         }
         
-        // Ensure the timer is hidden at the start
         if (timerText != null)
         {
             timerText.text = ""; 
         }
     }
 
-    void OnTriggerStay(Collider other)
+    // NEW: Count time safely inside Update, independent of physics glitches
+    void Update()
     {
-        if (other.CompareTag("Player") && !isFinished)
+        if (isPlayerInside && !isFinished)
         {
-            // Count up
             currentTime += Time.deltaTime;
             
             if (timerText != null)
             {
-                // "F1" formats the number to show only 1 decimal place (e.g., 2.4s)
                 timerText.text = "Hovering: " + currentTime.ToString("F1") + "s";
             }
 
@@ -57,11 +55,21 @@ public class HoverCheckpoint : MonoBehaviour
         }
     }
 
-    void OnTriggerExit(Collider other)
+    // NEW: Just flip the switch when they enter
+    void OnTriggerEnter(Collider other)
     {
-        // If they fly out early, reset everything
         if (other.CompareTag("Player") && !isFinished)
         {
+            isPlayerInside = true;
+        }
+    }
+
+    // NEW: Flip the switch back and reset when they leave
+    void OnTriggerExit(Collider other)
+    {
+        if (other.CompareTag("Player") && !isFinished)
+        {
+            isPlayerInside = false;
             currentTime = 0f;
             
             if (timerText != null)
@@ -74,6 +82,7 @@ public class HoverCheckpoint : MonoBehaviour
     IEnumerator CompleteCheckpointSequence()
     {
         isFinished = true; 
+        isPlayerInside = false; // Stop counting
 
         if (myRenderer != null && successMaterial != null)
         {
@@ -99,7 +108,6 @@ public class HoverCheckpoint : MonoBehaviour
             }
         }
 
-        // Clear the timer text before this box deletes itself
         if (timerText != null && nextCheckpoint != null)
         {
             timerText.text = "";
