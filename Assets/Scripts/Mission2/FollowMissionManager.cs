@@ -57,6 +57,22 @@ public class FollowMissionManager : MonoBehaviour
     [Tooltip("Type the EXACT name of your Main Menu scene here")]
     public string mainMenuSceneName = "Menu";
     
+    [Header("Grading Settings")]
+    [Tooltip("The guaranteed grade just for finishing the mission")]
+    public float baseGrade = 80f;
+    
+    [Tooltip("The maximum bonus points they can earn for being fast")]
+    public float maxTimeBonus = 20f;
+    
+    [Tooltip("Finish under this time to get the MAX bonus")]
+    public float parTimeSeconds = 60f;
+    
+    [Tooltip("Take longer than this time and you get NO bonus")]
+    public float maxTimeSeconds = 120f;
+    
+    // Secretly track when the mission starts
+    private float _missionStartTime;
+    
     // ─────────────────────────────────────────────
     //  Public state
     // ─────────────────────────────────────────────
@@ -123,6 +139,8 @@ public class FollowMissionManager : MonoBehaviour
         _outOfRangeTimer  = 0f;
         _successHoldTimer = 0f;
         _playerWasInRange = true;
+        
+        _missionStartTime = Time.time;
 
         Debug.Log("[FollowMissionManager] Mission started: follow the enemy drone!");
     }
@@ -175,8 +193,49 @@ public class FollowMissionManager : MonoBehaviour
         if (State == MissionState.Success) return;
 
         State = MissionState.Success;
-        Debug.Log("[FollowMissionManager] Mission SUCCESS!");
-        SceneManager.LoadScene(mainMenuSceneName);
+        
+        // 1. Calculate total time taken
+        float timeTaken = Time.time - _missionStartTime;
+        
+        // 2. Calculate the Time Bonus
+        float bonus = 0f;
+        if (timeTaken <= parTimeSeconds)
+        {
+            bonus = maxTimeBonus; // So fast they get the max!
+        }
+        else if (timeTaken < maxTimeSeconds)
+        {
+            // Calculate a partial bonus if they are in the middle
+            float timeRange = maxTimeSeconds - parTimeSeconds;
+            float timeOverPar = timeTaken - parTimeSeconds;
+            
+            // Formula: MaxBonus * (1 - (TimeOver / TotalTimeRange))
+            float percentageOfBonusLost = timeOverPar / timeRange;
+            bonus = maxTimeBonus * (1f - percentageOfBonusLost);
+        }
+        // If they took longer than maxTimeSeconds, bonus stays 0.
+
+        // 3. Add it all together
+        float finalGrade = Mathf.Clamp(baseGrade + bonus, 0f, 100f);
+
+        Debug.Log($"[FollowMissionManager] SUCCESS! Time: {timeTaken:F1}s | Base: {baseGrade} | Bonus: {bonus:F1} | Final: {finalGrade:F1}%");
+        
+        if (statusText != null)
+        {
+            statusText.text = $"[OK] TIME: {timeTaken:F1}s - GRADE: {finalGrade:F1}%\nUPLOADING...";
+            statusText.color = Color.green;
+        }
+
+        // 4. Send to DLXR Backend
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null)
+        {
+            session.EndSessionAndSubmitGrade(finalGrade); 
+        }
+        else
+        {
+            SceneManager.LoadScene(mainMenuSceneName);
+        }
     }
 
     /// <summary>
@@ -277,14 +336,26 @@ public class FollowMissionManager : MonoBehaviour
 
     private void GoToMainMenu(InputAction.CallbackContext context)
     {
-        Debug.Log("B Button Pressed! Loading Main Menu...");
-        
-        // Optional: If you ever pause your game using Time.timeScale = 0, 
-        // you MUST reset it to 1 before loading a new scene, or the menu will be frozen!
+        Debug.Log("B Button Pressed! Aborting Mission...");
         Time.timeScale = 1f; 
 
-        // Load the scene
-        SceneManager.LoadScene(mainMenuSceneName);
+        if (statusText != null)
+        {
+            statusText.text = "ABORTING... SAVING DATA";
+            statusText.color = Color.yellow;
+        }
+
+        // --- NEW DLXR BACKEND LOGIC ---
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null)
+        {
+            // They quit early, so they get a 0% for this attempt.
+            session.EndSessionAndSubmitGrade(0f); 
+        }
+        else
+        {
+            SceneManager.LoadScene(mainMenuSceneName);
+        }
     }
     
     // ─────────────────────────────────────────────

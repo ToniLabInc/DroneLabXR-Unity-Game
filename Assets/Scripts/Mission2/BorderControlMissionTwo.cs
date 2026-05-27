@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class BorderControlMissionTwo : MonoBehaviour
 {
@@ -7,7 +6,18 @@ public class BorderControlMissionTwo : MonoBehaviour
     {
         if (other.CompareTag("WorldBorder"))
         {
-            SceneManager.LoadScene("Mission2");
+            // Find the active mission manager
+            FollowMissionManager manager = FindFirstObjectByType<FollowMissionManager>();
+            
+            if (manager != null)
+            {
+                // Trigger a failure instead of reloading the scene!
+                manager.TriggerFail("Drone flew out of bounds!");
+            }
+            else
+            {
+                Debug.LogWarning("Hit border, but no FollowMissionManager found!");
+            }
         }
     }
 }

@@ -147,7 +147,16 @@ public class DroneController : MonoBehaviour
     private void ApplyThrust()
     {
         currentThrust = Mathf.SmoothDamp(currentThrust, targetThrust, ref thrustVelocity, thrustResponseTime);
-        rb.AddForce(Vector3.up * currentThrust, ForceMode.Acceleration);
+
+        // Compensate for tilt: when the drone pitches/rolls, the upward
+        // component of its thrust shrinks (cos of the tilt angle).
+        // Dividing by that cosine keeps the vertical lift constant,
+        // so the drone no longer sinks while pitching or rolling.
+        float pitchRad = currentPitchTilt * Mathf.Deg2Rad;
+        float rollRad  = currentRollTilt  * Mathf.Deg2Rad;
+        float tiltCompensation = 1f / Mathf.Max(Mathf.Cos(pitchRad) * Mathf.Cos(rollRad), 0.5f);
+
+        rb.AddForce(Vector3.up * currentThrust * tiltCompensation, ForceMode.Acceleration);
     }
 
     private void ApplyTiltForces()
