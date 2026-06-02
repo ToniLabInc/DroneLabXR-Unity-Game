@@ -76,7 +76,7 @@ public class GameManager : MonoBehaviour
         ShowInstruction($"Mission Complete!\nTime: {timeTaken.ToString("F1")}s\nGrade: {finalGrade.ToString("F1")}%\nUploading...");
 
         // 3. Send it to the Session Manager using your modern Find command!
-        SessionManager session = FindFirstObjectByType<SessionManager>();
+        SessionManager session = FindObjectOfType<SessionManager>();
         
         if (session != null)
         {
@@ -118,7 +118,7 @@ public class GameManager : MonoBehaviour
         float secondsOver = Mathf.Max(0f, timeTaken - targetTimeInSeconds);
         float finalGrade = Mathf.Clamp(baseGrade - (secondsOver * penaltyPerSecondOver), 0f, 100f);
         
-        SessionManager session = FindFirstObjectByType<SessionManager>();
+        SessionManager session = FindObjectOfType<SessionManager>();
         if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
         else SceneManager.LoadScene(mainMenuSceneName);
     }

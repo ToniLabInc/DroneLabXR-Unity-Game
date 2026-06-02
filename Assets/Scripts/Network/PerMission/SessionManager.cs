@@ -157,7 +157,7 @@ public class SessionManager : MonoBehaviour
                 Debug.Log("Grade submitted successfully! Session is now officially closed.");
                 
                 // 5. Turn off the active streams
-                FindFirstObjectByType<VideoStreamManager>()?.StopStreaming();
+                FindObjectOfType<VideoStreamManager>()?.StopStreaming();
                 // FindObjectOfType<TelemetryManager>()?.StopTelemetry();
                 
                 SceneManager.LoadScene("Menu");
@@ -170,7 +170,7 @@ public class SessionManager : MonoBehaviour
         Debug.Log("Session secured. Booting up Stream, Chat, and Telemetry...");
         
         // 1. Start the Video Stream
-        VideoStreamManager videoManager = FindFirstObjectByType<VideoStreamManager>();
+        VideoStreamManager videoManager = FindObjectOfType<VideoStreamManager>();
         if (videoManager != null)
         {
             videoManager.StartStreaming();
@@ -180,7 +180,7 @@ public class SessionManager : MonoBehaviour
             Debug.LogWarning("No VideoStreamManager found in the scene!");
         }
         
-        ChatManager chatManager = FindFirstObjectByType<ChatManager>();
+        ChatManager chatManager = FindObjectOfType<ChatManager>();
         if (chatManager != null)
         {
             chatManager.StartChat();

@@ -30,6 +30,18 @@ public class VideoStreamManager : MonoBehaviour
 
     private IEnumerator StartWebRTCStream()
     {
+        // Fallback to Main Camera if not set
+        if (streamCamera == null)
+        {
+            streamCamera = Camera.main;
+        }
+
+        if (streamCamera == null)
+        {
+            Debug.LogError("WebRTC Connection Failed: streamCamera is null, and no Main Camera found in the scene.");
+            yield break;
+        }
+
         // 2. Set up the WebRTC Connection
         peerConnection = new RTCPeerConnection();
 
@@ -45,6 +57,16 @@ public class VideoStreamManager : MonoBehaviour
         var setLocalOp = peerConnection.SetLocalDescription(ref offerDesc);
         yield return setLocalOp;
 
+        // Wait for ICE candidate gathering to complete (Vanilla ICE)
+        // This ensures the SDP offer contains all network candidates needed by MediaMTX.
+        float startGatherTime = Time.time;
+        while (peerConnection.GatheringState != RTCIceGatheringState.Complete && Time.time - startGatherTime < 2.0f)
+        {
+            yield return null;
+        }
+
+        string sdpOffer = peerConnection.LocalDescription.sdp;
+
         // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8889)
         // URL Format: http://HOST:8889/session_<session_id>/whip
         string whipUrl = $"http://{NetworkConfig.HOST}:8889/{SessionManager.RoomKey}/whip";
@@ -52,7 +74,7 @@ public class VideoStreamManager : MonoBehaviour
         using (UnityWebRequest request = new UnityWebRequest(whipUrl, "POST"))
         {
             // WHIP strictly requires the Content-Type to be "application/sdp"
-            byte[] bodyRaw = Encoding.UTF8.GetBytes(offerDesc.sdp);
+            byte[] bodyRaw = Encoding.UTF8.GetBytes(sdpOffer);
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/sdp");

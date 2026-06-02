@@ -18,6 +18,6 @@ public class VRLoginManager : MonoBehaviour
 
         Debug.Log("Attempting to log in user: " + enteredUsername);
         
-        Object.FindFirstObjectByType<AuthManager>().LoginUser(enteredUsername, enteredPassword);
+        Object.FindObjectOfType<AuthManager>().LoginUser(enteredUsername, enteredPassword);
     }
 }
