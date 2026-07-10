@@ -45,8 +45,8 @@ public class VideoStreamManager : MonoBehaviour
         // 2. Set up the WebRTC Connection
         peerConnection = new RTCPeerConnection();
 
-        // 3. Capture the Camera as a WebRTC Video Track (720p to save Quest battery)
-        videoTrack = streamCamera.CaptureStreamTrack(1280, 720); 
+        // 3. Capture the Camera as a WebRTC Video Track (1080p for higher quality)
+        videoTrack = streamCamera.CaptureStreamTrack(1920, 1080); 
         peerConnection.AddTrack(videoTrack);
 
         // 4. Create the SDP Offer (Telling the server what video format we are sending)
@@ -67,9 +67,9 @@ public class VideoStreamManager : MonoBehaviour
 
         string sdpOffer = peerConnection.LocalDescription.sdp;
 
-        // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8889)
-        // URL Format: http://HOST:8889/session_<session_id>/whip
-        string whipUrl = $"http://{NetworkConfig.HOST}:8889/{SessionManager.RoomKey}/whip";
+        // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8554)
+        // URL Format: http://HOST:8554/session_<session_id>
+        string whipUrl = $"http://{NetworkConfig.HOST}:8554/{SessionManager.RoomKey}";
         
         using (UnityWebRequest request = new UnityWebRequest(whipUrl, "POST"))
         {

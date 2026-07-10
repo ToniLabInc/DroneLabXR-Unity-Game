@@ -3185,6 +3185,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneFollow
   droneTransform: {fileID: 714732959}
+  mode: 0
+  fpvOffset: {x: 0, y: 0.3, z: 0.2}
+  trueFPV: 0
   localOffset: {x: 0, y: 1.5, z: -5}
   followSpeed: 5
   rotationSpeed: 3
@@ -7281,27 +7284,27 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_Size.x
-      value: 0.7
+      value: 0.6571486
       objectReference: {fileID: 0}
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_Size.y
-      value: 0.3
+      value: 0.2682321
       objectReference: {fileID: 0}
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_Size.z
-      value: 0.5
+      value: 0.5595314
       objectReference: {fileID: 0}
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_Center.x
-      value: 0
+      value: 0.0031517595
       objectReference: {fileID: 0}
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_Center.y
-      value: 0.15
+      value: 0.13411605
       objectReference: {fileID: 0}
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_Center.z
-      value: 0
+      value: 0.0037683547
       objectReference: {fileID: 0}
     - target: {fileID: 61735294237275154, guid: 27216e69b7e41765897ec5730ab0a295, type: 3}
       propertyPath: m_IsTrigger

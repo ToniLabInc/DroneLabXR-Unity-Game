@@ -18,6 +18,16 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene("Mission3");
     }
 
+    public void LoadMission4()
+    {
+        SceneManager.LoadScene("Mission4");
+    }
+    
+    public void LoadMission5()
+    {
+        SceneManager.LoadScene("Mission5");
+    }
+
     public void QuitGame()
     {
         // This closes the game

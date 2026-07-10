@@ -227,7 +227,7 @@ public class FollowMissionManager : MonoBehaviour
         }
 
         // 4. Send to DLXR Backend
-        SessionManager session = FindObjectOfType<SessionManager>();
+        SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
             session.EndSessionAndSubmitGrade(finalGrade); 
@@ -346,7 +346,7 @@ public class FollowMissionManager : MonoBehaviour
         }
 
         // --- NEW DLXR BACKEND LOGIC ---
-        SessionManager session = FindObjectOfType<SessionManager>();
+        SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
             // They quit early, so they get a 0% for this attempt.

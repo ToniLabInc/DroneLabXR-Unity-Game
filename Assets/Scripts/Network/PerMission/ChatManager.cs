@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -76,13 +77,29 @@ public class ChatManager : MonoBehaviour
             // Initial setup text for the player
             if (chatDisplay != null)
             {
-                chatDisplay.text = "System: Comms Online.\nWaiting for Professor...";
+                chatDisplay.text = "Comms Online.\nConnecting...";
             }
+
+            // Clear the initial system gibberish after 2 seconds
+            StartCoroutine(ClearInitialMessages());
         }
         catch (Exception e)
         {
             Debug.LogError($"[ChatManager] Connection error: {e.Message}");
-            if (chatDisplay != null) chatDisplay.text = "System: Comms Error.";
+            if (chatDisplay != null) chatDisplay.text = "Comms Error.";
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Clear initial connection spam after a short delay
+    // ---------------------------------------------------------
+    private IEnumerator ClearInitialMessages()
+    {
+        yield return new WaitForSeconds(2f);
+
+        if (chatDisplay != null)
+        {
+            chatDisplay.text = "";
         }
     }
 

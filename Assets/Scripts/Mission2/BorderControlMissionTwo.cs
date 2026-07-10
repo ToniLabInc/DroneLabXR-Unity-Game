@@ -7,7 +7,7 @@ public class BorderControlMissionTwo : MonoBehaviour
         if (other.CompareTag("WorldBorder"))
         {
             // Find the active mission manager
-            FollowMissionManager manager = FindObjectOfType<FollowMissionManager>();
+            FollowMissionManager manager = FindFirstObjectByType<FollowMissionManager>();
 
             if (manager != null)
             {

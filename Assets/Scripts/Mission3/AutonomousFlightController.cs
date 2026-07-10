@@ -18,8 +18,18 @@ public class AutonomousFlightController : MonoBehaviour
 
     private bool isFlying = false;
     private int currentWaypointIndex = 0;
+    private Coroutine flightCoroutine;
+
+    private Vector3 initialPosition;
+    private Quaternion initialRotation;
 
     public LineRenderer pathLine;
+
+    private void Start()
+    {
+        initialPosition = transform.position;
+        initialRotation = transform.rotation;
+    }
 
     public void AddWaypointToPlan(Transform newWaypoint)
     {
@@ -41,7 +51,8 @@ public class AutonomousFlightController : MonoBehaviour
         {
             isFlying = true;
             Debug.Log("Taking off! Executing flight plan...");
-            StartCoroutine(FollowPathRoutine());
+            if (flightCoroutine != null) StopCoroutine(flightCoroutine);
+            flightCoroutine = StartCoroutine(FollowPathRoutine());
         }
         else
         {
@@ -55,7 +66,9 @@ public class AutonomousFlightController : MonoBehaviour
         {
             Transform target = flightPath[currentWaypointIndex];
 
-            while (Vector3.Distance(transform.position, target.position) > 0.1f)
+            // Increased threshold from 0.1f to 0.5f to prevent the drone from getting stuck
+            // on the outer edge of the waypoint's physical collider.
+            while (Vector3.Distance(transform.position, target.position) > 0.5f)
             {
                 transform.position = Vector3.MoveTowards(transform.position, target.position, flightSpeed * Time.deltaTime);
                 transform.LookAt(target);
@@ -123,5 +136,59 @@ public class AutonomousFlightController : MonoBehaviour
         }
 
         return Mathf.Clamp(Mathf.Round(score), 0f, 100f);
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        // If we hit our own waypoint marker, ignore it!
+        if (collision.gameObject.CompareTag("Waypoint") || flightPath.Contains(collision.transform)) 
+            return;
+
+        // If we are flying and hit something else, reset the mission
+        if (isFlying)
+        {
+            Debug.LogWarning($"Drone crashed into {collision.gameObject.name}! Resetting mission.");
+            ResetMission();
+        }
+    }
+
+    public void ResetMission()
+    {
+        if (flightCoroutine != null)
+        {
+            StopCoroutine(flightCoroutine);
+            flightCoroutine = null;
+        }
+
+        isFlying = false;
+        currentWaypointIndex = 0;
+
+        // Reset transform to initial state
+        transform.position = initialPosition;
+        transform.rotation = initialRotation;
+
+        // Clear real waypoints
+        foreach (Transform wp in flightPath)
+        {
+            if (wp != null)
+            {
+                Destroy(wp.gameObject);
+            }
+        }
+        flightPath.Clear();
+
+        if (pathLine != null)
+        {
+            pathLine.positionCount = 0;
+        }
+
+        // Inform MapPlanner to clear mini-waypoints
+        MapPlanner mapPlanner = FindFirstObjectByType<MapPlanner>();
+        if (mapPlanner != null)
+        {
+            mapPlanner.ClearMiniWaypoints();
+        }
+
+        Debug.Log("Mission reset. Please place new waypoints and try again.");
     }
 }
