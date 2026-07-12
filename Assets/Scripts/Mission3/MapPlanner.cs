@@ -37,6 +37,7 @@ public class MapPlanner : MonoBehaviour
 
     private System.Collections.Generic.List<GameObject> activeMiniWaypoints = new System.Collections.Generic.List<GameObject>();
     private GameObject currentGhostMarker;
+    private GameObject liveDroneMarker;
 
     private void Start()
     {
@@ -53,7 +54,7 @@ public class MapPlanner : MonoBehaviour
 
         // Automatically draw the start and finish markers on the map when the game loads!
         if (realDrone != null && startMarkerPrefab != null)
-            SpawnMiniMarker(realDrone.position, startMarkerPrefab, "START");
+            liveDroneMarker = SpawnMiniMarker(realDrone.position, startMarkerPrefab, "DRONE");
 
         if (realFinalZone != null && finishMarkerPrefab != null)
             SpawnMiniMarker(realFinalZone.position, finishMarkerPrefab, "FINISH");
@@ -89,6 +90,19 @@ public class MapPlanner : MonoBehaviour
         else
         {
             if (currentGhostMarker.activeSelf) currentGhostMarker.SetActive(false);
+        }
+
+        // Live update the drone marker on the minimap
+        if (liveDroneMarker != null && realDrone != null)
+        {
+            Vector3 offsetFromRealCenter = realDrone.position - realWorldCenter.position;
+            Vector3 offsetForMiniMap = offsetFromRealCenter / scaleMultiplier;
+            Vector3 miniPos = miniMapCenter.position + offsetForMiniMap;
+            miniPos.y += 0.01f;
+            liveDroneMarker.transform.position = miniPos;
+            
+            // Match the real drone's Y-axis rotation
+            liveDroneMarker.transform.rotation = Quaternion.Euler(0, realDrone.eulerAngles.y, 0);
         }
     }
 
@@ -174,7 +188,7 @@ public class MapPlanner : MonoBehaviour
     }
 
     // This handles the reverse math (Real World -> Mini Map)
-    private void SpawnMiniMarker(Vector3 realPosition, GameObject prefab, string labelText = "")
+    private GameObject SpawnMiniMarker(Vector3 realPosition, GameObject prefab, string labelText = "")
     {
         Vector3 offsetFromRealCenter = realPosition - realWorldCenter.position;
         Vector3 offsetForMiniMap = offsetFromRealCenter / scaleMultiplier;
@@ -211,6 +225,8 @@ public class MapPlanner : MonoBehaviour
             tmp.outlineColor = Color.black;
             tmp.outlineWidth = 0.2f;
         }
+
+        return marker;
     }
 
     public void ClearMiniWaypoints()

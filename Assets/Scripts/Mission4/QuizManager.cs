@@ -166,7 +166,7 @@ public class QuizManager : MonoBehaviour
 
     private void EndQuiz()
     {
-        questionText.text = "Quiz Complete!\nFinal Score: " + score + " / " + questionsPerSession;
+        questionText.text = "Quiz Complete!\nFinal Score: " + score + " / " + activeQuestions.Count;
         
         // Hide options
         buttonA.gameObject.SetActive(false);
@@ -175,7 +175,7 @@ public class QuizManager : MonoBehaviour
         buttonD.gameObject.SetActive(false);
 
         // Calculate percentage (0 to 100)
-        float finalGrade = ((float)score / questionsPerSession) * 100f;
+        float finalGrade = ((float)score / activeQuestions.Count) * 100f;
 
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)

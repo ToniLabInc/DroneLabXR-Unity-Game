@@ -123,6 +123,7 @@ public class HoverCheckpoint : MonoBehaviour
 
                 if (currentTime >= requiredHoverTime)
                 {
+                    isFinished = true;
                     StartCoroutine(CompleteCheckpointSequence());
                 }
             }

@@ -6,9 +6,18 @@ using Unity.WebRTC;
 
 public class VideoStreamManager : MonoBehaviour
 {
+    public enum StreamResolution { Res720p, Res1080p, Res4K }
+
     [Header("Camera Settings")]
     [Tooltip("The camera that will stream to the dashboard")]
     public Camera streamCamera;
+
+    [Header("WebRTC Stress Testing")]
+    [Tooltip("The resolution to capture the camera at")]
+    public StreamResolution streamResolution = StreamResolution.Res4K;
+
+    [Tooltip("The maximum bitrate to allow WebRTC to use in Mbps")]
+    public int targetBitrateMbps = 25;
 
     private RTCPeerConnection peerConnection;
     private VideoStreamTrack videoTrack;
@@ -45,9 +54,27 @@ public class VideoStreamManager : MonoBehaviour
         // 2. Set up the WebRTC Connection
         peerConnection = new RTCPeerConnection();
 
-        // 3. Capture the Camera as a WebRTC Video Track (1080p for higher quality)
-        videoTrack = streamCamera.CaptureStreamTrack(1920, 1080); 
-        peerConnection.AddTrack(videoTrack);
+        // 3. Capture the Camera as a WebRTC Video Track based on selected resolution
+        int width = 1920;
+        int height = 1080;
+        if (streamResolution == StreamResolution.Res720p) { width = 1280; height = 720; }
+        else if (streamResolution == StreamResolution.Res4K) { width = 3840; height = 2160; }
+
+        videoTrack = streamCamera.CaptureStreamTrack(width, height); 
+        var sender = peerConnection.AddTrack(videoTrack);
+
+        // Force Bitrate Limits for Stress Testing
+        var parameters = sender.GetParameters();
+        if (parameters.encodings != null && parameters.encodings.Length > 0)
+        {
+            // Convert Mbps to bps
+            ulong targetBps = (ulong)targetBitrateMbps * 1000000;
+            parameters.encodings[0].maxBitrate = targetBps;
+            // WebRTC minBitrate is often not strictly enforced in all browsers, but we set it just in case
+            parameters.encodings[0].minBitrate = targetBps / 2;
+            sender.SetParameters(parameters);
+            Debug.Log($"[VideoStream] Enforcing Video Bitrate: {targetBitrateMbps} Mbps at {width}x{height}");
+        }
 
         // 4. Create the SDP Offer (Telling the server what video format we are sending)
         var offerOp = peerConnection.CreateOffer();
@@ -67,9 +94,9 @@ public class VideoStreamManager : MonoBehaviour
 
         string sdpOffer = peerConnection.LocalDescription.sdp;
 
-        // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8554)
-        // URL Format: http://HOST:8554/session_<session_id>
-        string whipUrl = $"http://{NetworkConfig.HOST}:8554/{SessionManager.RoomKey}";
+        // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8889)
+        // URL Format: http://HOST:8889/session_<session_id>/whip
+        string whipUrl = $"http://{NetworkConfig.HOST}:8889/{SessionManager.RoomKey}/whip";
         
         using (UnityWebRequest request = new UnityWebRequest(whipUrl, "POST"))
         {

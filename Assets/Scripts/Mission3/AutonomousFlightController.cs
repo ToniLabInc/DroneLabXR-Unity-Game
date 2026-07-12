@@ -1,8 +1,9 @@
+using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
+using TMPro;
 
-public class AutonomousFlightController : MonoBehaviour
+public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
 {
     [Header("Flight Plan")]
     [Tooltip("The waypoints the drone will visit")]
@@ -33,7 +34,13 @@ public class AutonomousFlightController : MonoBehaviour
 
     public LineRenderer pathLine;
 
+    [Header("UI Feedback")]
+    public TextMeshProUGUI statusText;
+
+    private bool missionComplete = false;
+
     private DroneController manualController;
+    private Transform minimapLabel;
 
     private void Start()
     {
@@ -41,9 +48,23 @@ public class AutonomousFlightController : MonoBehaviour
         initialRotation = transform.rotation;
         manualController = GetComponent<DroneController>();
 
+        Transform labelTransform = transform.Find("Label");
+        if (labelTransform != null) minimapLabel = labelTransform;
+
         if (showZonesInGame && !isSwarmMode)
         {
             CreateZoneVisuals();
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // Keep the minimap label perfectly flat so it doesn't disappear when the drone tilts
+        if (minimapLabel != null)
+        {
+            minimapLabel.rotation = Quaternion.Euler(90f, transform.eulerAngles.y - 90f, 0f);
+            // Push it 1.5 units directly UP in world space so the drone body never occludes it when pitching forward
+            minimapLabel.position = transform.position + Vector3.up * 1.5f;
         }
     }
 
@@ -97,6 +118,8 @@ public class AutonomousFlightController : MonoBehaviour
                 pathLine.positionCount = flightPath.Count;
                 pathLine.SetPosition(flightPath.Count - 1, newWaypoint.position);
             }
+            
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/waypoint", "Added Waypoint");
         }
     }
 
@@ -204,12 +227,16 @@ public class AutonomousFlightController : MonoBehaviour
         if (rb != null) rb.useGravity = true;
         if (manualController != null && !isSwarmMode) manualController.enabled = true; // Only give control back if not in swarm mode
 
-        // --- DYNAMIC GRADING INJECTED HERE (Mission 3 only) ---
-        float finalGrade = CalculateGrade();
-        Debug.Log($"Mission Complete! Final Grade: {finalGrade}%");
+        if (!missionComplete)
+        {
+            missionComplete = true;
+            // --- DYNAMIC GRADING INJECTED HERE (Mission 3 only) ---
+            float finalGrade = CalculateGrade();
+            Debug.Log($"Mission Complete! Final Grade: {finalGrade}%");
 
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
+            SessionManager session = FindFirstObjectByType<SessionManager>();
+            if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
+        }
     }
 
     private float CalculateGrade()
@@ -269,7 +296,21 @@ public class AutonomousFlightController : MonoBehaviour
         if (isFlying)
         {
             Debug.LogWarning($"Drone crashed into {collision.gameObject.name}! Resetting mission.");
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/collision", "Drone Collision");
             ResetMission();
+        }
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.gameObject.name == "FinalScanZone" && !missionComplete)
+        {
+            Debug.Log("Drone entered FinalScanZone. Mission Complete!");
+            missionComplete = true;
+            
+            float finalGrade = CalculateGrade();
+            SessionManager session = FindFirstObjectByType<SessionManager>();
+            if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
         }
     }
 
@@ -483,5 +524,28 @@ public class AutonomousFlightController : MonoBehaviour
                 Gizmos.color = new Color(0f, 1f, 0f, 0.3f);
             }
         }
+    }
+
+    public Dictionary<string, object> GetTelemetryData()
+    {
+        Dictionary<string, object> data = new Dictionary<string, object>();
+        
+        if (flightPath != null)
+        {
+            data["waypoints_added"] = flightPath.Count;
+        }
+
+        if (targetZones != null && targetZones.Length > 0 && targetZones[targetZones.Length - 1] != null)
+        {
+            float dist = Vector3.Distance(transform.position, targetZones[targetZones.Length - 1].bounds.center);
+            data["distance_from_final"] = dist.ToString("F2");
+        }
+        else if (flightPath != null && flightPath.Count > 0)
+        {
+            float dist = Vector3.Distance(transform.position, flightPath[flightPath.Count - 1].position);
+            data["distance_from_final"] = dist.ToString("F2");
+        }
+        
+        return data;
     }
 }

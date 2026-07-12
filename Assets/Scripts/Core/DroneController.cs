@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
 {
     [Header("Input Mode Switcher")]

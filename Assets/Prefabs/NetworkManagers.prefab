@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 6252904084954322336}
   - component: {fileID: 3652636103227731287}
   - component: {fileID: 1349069940300557204}
+  - component: {fileID: 7091371158766802261}
+  - component: {fileID: 1308029005187484477}
   m_Layer: 0
   m_Name: NetworkManagers
   m_TagString: Untagged
@@ -73,3 +75,27 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VideoStreamManager
   streamCamera: {fileID: 0}
+--- !u!114 &7091371158766802261
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3607565535687351927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9df2a48852e32b5f91b54763567882b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::xAPIManager
+--- !u!114 &1308029005187484477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3607565535687351927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 054bb178601665c61aa0904773b614ed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TelemetryManager

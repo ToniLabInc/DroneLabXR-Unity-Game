@@ -15,7 +15,7 @@ public class ChatManager : MonoBehaviour
     public TextMeshProUGUI chatDisplay;
 
     // The thread-safe queue. Socket.IO runs in the background, Unity UI runs in the foreground.
-    private Queue<string> messageQueue = new Queue<string>();
+    private System.Collections.Concurrent.ConcurrentQueue<string> messageQueue = new System.Collections.Concurrent.ConcurrentQueue<string>();
     
     // The actual Socket.IO Client
     private SocketIO client; 
@@ -109,11 +109,8 @@ public class ChatManager : MonoBehaviour
     private void Update()
     {
         // Check if the background thread has put any new messages in the box
-        while (messageQueue.Count > 0)
+        while (messageQueue.TryDequeue(out string safeMessage))
         {
-            // Take the message out of the queue
-            string safeMessage = messageQueue.Dequeue();
-            
             // Draw it on the Wrist UI, adding it to a new line
             if (chatDisplay != null)
             {

@@ -76,12 +76,12 @@ public class SwarmUIController : MonoBehaviour
         }
 
         // 2. True VR Controller Exit (Right Hand 'B' Button)
-        System.Collections.Generic.List<UnityEngine.XR.InputDevice> devices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
-        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, devices);
+        cachedDevices.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, cachedDevices);
         
-        if (devices.Count > 0)
+        if (cachedDevices.Count > 0)
         {
-            if (devices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            if (cachedDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
             {
                 if (!_isBButtonPressed)
                 {
@@ -95,6 +95,9 @@ public class SwarmUIController : MonoBehaviour
             }
         }
     }
+
+    // Cached to avoid GC allocation every frame
+    private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
 
     private void ResetAllButtonColors()
     {
@@ -173,7 +176,7 @@ public class SwarmUIController : MonoBehaviour
 
     private void ShowEmergencyUI(int droneIndex)
     {
-        if (droneIndex == 1 && drone2RTLButton != null)
+        if (droneIndex == swarmManager.emergencyDroneIndex && drone2RTLButton != null)
         {
             drone2RTLButton.gameObject.SetActive(true);
             
@@ -197,12 +200,20 @@ public class SwarmUIController : MonoBehaviour
         if (warningOverlay != null) warningOverlay.gameObject.SetActive(false);
         if (emergencyText != null) emergencyText.gameObject.SetActive(false);
         
-        swarmManager.TriggerRTL(1); // Hardcoded to Drone 2 for MVP
+        swarmManager.TriggerRTL(swarmManager.emergencyDroneIndex);
     }
 
     public void UI_ExitMission()
     {
         Debug.Log("Exiting Mission 5...");
-        UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null)
+        {
+            session.EndSessionAndSubmitGrade(0f);
+        }
+        else
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        }
     }
 }

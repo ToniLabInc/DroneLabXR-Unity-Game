@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class SwarmManager : MonoBehaviour
+public class SwarmManager : MonoBehaviour, ITelemetryProvider
 {
     [Header("Swarm Drones")]
     public AutonomousFlightController[] swarmDrones; // Size 3
@@ -81,8 +81,18 @@ public class SwarmManager : MonoBehaviour
     public DroneState[] droneStates = new DroneState[3];
     private List<int> activeDrones = new List<int>();
 
+    private bool isLaunched = false;
+
     public void LaunchSwarm()
     {
+        if (isLaunched)
+        {
+            Debug.LogWarning("[SwarmManager] Swarm already launched! Ignoring duplicate call.");
+            return;
+        }
+        isLaunched = true;
+        activeDrones.Clear();
+
         for (int i = 0; i < 3; i++)
         {
             if (swarmDrones[i] != null && assignedSectors[i] != -1)
@@ -177,6 +187,8 @@ public class SwarmManager : MonoBehaviour
         emergencyTriggered = true;
         Debug.LogWarning($"[SwarmManager] EMERGENCY: Drone {emergencyDroneIndex + 1} Battery Critical!");
         
+        xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/experienced", "experienced", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Triggered");
+
         if (OnEmergencyStarted != null) OnEmergencyStarted.Invoke(emergencyDroneIndex);
 
         float reactTimer = 0f;
@@ -190,6 +202,7 @@ public class SwarmManager : MonoBehaviour
         if (!emergencyResolved && !missionComplete)
         {
             Debug.LogError("[SwarmManager] Emergency ignored! Applying score penalty.");
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Ignored");
             penaltyPoints = 20f;
             TriggerRTL(emergencyDroneIndex);
         }
@@ -201,6 +214,8 @@ public class SwarmManager : MonoBehaviour
         {
             emergencyResolved = true;
             Debug.Log($"[SwarmManager] Drone {droneIndex + 1} DETACHED from Swarm for Emergency RTL.");
+            
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Resolved");
             
             // Remove from active swarm pool so others don't wait for it
             activeDrones.Remove(droneIndex);
@@ -249,5 +264,21 @@ public class SwarmManager : MonoBehaviour
             SessionManager session = FindFirstObjectByType<SessionManager>();
             if (session != null) session.EndSessionAndSubmitGrade(finalScore);
         }
+    }
+
+    public Dictionary<string, object> GetTelemetryData()
+    {
+        Dictionary<string, object> data = new Dictionary<string, object>();
+        
+        for (int i = 0; i < 3; i++)
+        {
+            data[$"drone_{i+1}_state"] = droneStates[i].ToString();
+            data[$"drone_{i+1}_sector"] = assignedSectors[i].ToString();
+        }
+
+        data["emergency_triggered"] = emergencyTriggered.ToString().ToLower();
+        data["emergency_resolved"] = emergencyResolved.ToString().ToLower();
+        
+        return data;
     }
 }

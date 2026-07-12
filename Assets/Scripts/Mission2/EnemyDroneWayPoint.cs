@@ -174,10 +174,11 @@ public class EnemyDroneWaypoint : MonoBehaviour
                 {
                     _routeCompleted = true;
                     Debug.Log("[EnemyDroneWaypoint] Route completed.");
-                    SceneManager.LoadScene("Menu");
-                    return;
                 }
-                _currentIndex++;
+                else
+                {
+                    _currentIndex++;
+                }
                 break;
 
             case RouteMode.Loop:

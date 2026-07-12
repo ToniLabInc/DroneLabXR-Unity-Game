@@ -158,8 +158,11 @@ public class SessionManager : MonoBehaviour
                 
                 // 5. Turn off the active streams
                 FindFirstObjectByType<VideoStreamManager>()?.StopStreaming();
-                // FindFirstObjectByType<TelemetryManager>()?.StopTelemetry();
+                FindFirstObjectByType<TelemetryManager>()?.StopTelemetry();
                 
+                Coroutine xapiSend = xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/completed", "completed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/mission-{currentMissionId}", "Drone Mission " + currentMissionId);
+                if (xapiSend != null) yield return xapiSend;
+
                 SceneManager.LoadScene("Menu");
             }
         }
@@ -189,6 +192,19 @@ public class SessionManager : MonoBehaviour
         {
             Debug.LogWarning("No ChatManager found in the scene!");
         }
-        // TODO: Connect Telemetry WebSocket (Step 7 in docs)
+
+        // Send the Initialized xAPI statement
+        xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/initialized", "initialized", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/mission-{currentMissionId}", "Drone Mission " + currentMissionId);
+        
+        // Start Telemetry
+        TelemetryManager telemetry = FindFirstObjectByType<TelemetryManager>();
+        if (telemetry != null)
+        {
+            telemetry.StartTelemetry();
+        }
+        else
+        {
+            Debug.LogWarning("No TelemetryManager found in the scene! Telemetry will not be streamed.");
+        }
     }
 }
