@@ -53,10 +53,10 @@ public class MapPlanner : MonoBehaviour
 
         // Automatically draw the start and finish markers on the map when the game loads!
         if (realDrone != null && startMarkerPrefab != null)
-            SpawnMiniMarker(realDrone.position, startMarkerPrefab);
+            SpawnMiniMarker(realDrone.position, startMarkerPrefab, "START");
 
         if (realFinalZone != null && finishMarkerPrefab != null)
-            SpawnMiniMarker(realFinalZone.position, finishMarkerPrefab);
+            SpawnMiniMarker(realFinalZone.position, finishMarkerPrefab, "FINISH");
     }
 
     private void Update()
@@ -174,7 +174,7 @@ public class MapPlanner : MonoBehaviour
     }
 
     // This handles the reverse math (Real World -> Mini Map)
-    private void SpawnMiniMarker(Vector3 realPosition, GameObject prefab)
+    private void SpawnMiniMarker(Vector3 realPosition, GameObject prefab, string labelText = "")
     {
         Vector3 offsetFromRealCenter = realPosition - realWorldCenter.position;
         Vector3 offsetForMiniMap = offsetFromRealCenter / scaleMultiplier;
@@ -183,7 +183,34 @@ public class MapPlanner : MonoBehaviour
         // Lift them slightly above the table so they don't clip into the wood
         miniPos.y += 0.01f;
 
-        Instantiate(prefab, miniPos, Quaternion.identity);
+        GameObject marker = Instantiate(prefab, miniPos, Quaternion.identity);
+
+        if (!string.IsNullOrEmpty(labelText))
+        {
+            GameObject textObj = new GameObject(labelText + "_Label");
+            textObj.transform.SetParent(marker.transform);
+            
+            // Position 3cm above the marker
+            textObj.transform.localPosition = new Vector3(0, 0.03f, 0); 
+            
+            // Rotate 90 degrees on X so the text lies flat facing UP towards the player
+            textObj.transform.localRotation = Quaternion.Euler(90, 0, 0);
+
+            // Assign to MinimapOnly layer if it exists, so the main camera doesn't render it weirdly
+            int minimapLayer = LayerMask.NameToLayer("MinimapOnly");
+            if (minimapLayer != -1) textObj.layer = minimapLayer;
+
+            TMPro.TextMeshPro tmp = textObj.AddComponent<TMPro.TextMeshPro>();
+            tmp.text = labelText;
+            tmp.fontSize = 0.5f; // Small enough for the minimap
+            tmp.alignment = TMPro.TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.fontStyle = TMPro.FontStyles.Bold;
+            
+            // Add a black outline for readability
+            tmp.outlineColor = Color.black;
+            tmp.outlineWidth = 0.2f;
+        }
     }
 
     public void ClearMiniWaypoints()

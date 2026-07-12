@@ -11,24 +11,79 @@ public class AutonomousFlightController : MonoBehaviour
     [Header("Grading System")]
     [Tooltip("Drag your invisible Trigger Box Colliders here!")]
     public Collider[] targetZones;
+    public bool showZonesInGame = true;
 
     [Header("Settings")]
     public float flightSpeed = 5f;
-    public float scanTimePerWaypoint = 2f;
+    public float scanSpeed = 45f; // degrees per second
+    public float scanTimePerWaypoint = 0f; // Set to 0 to fly continuously without pausing
 
     private bool isFlying = false;
+    private bool isReturningToLaunch = false;
     private int currentWaypointIndex = 0;
     private Coroutine flightCoroutine;
+    
+    [Header("Swarm Control")]
+    public bool isSwarmMode = false;
+    public System.Action<AutonomousFlightController> OnFlightComplete;
 
+    public Vector3 InitialPosition => initialPosition;
     private Vector3 initialPosition;
     private Quaternion initialRotation;
 
     public LineRenderer pathLine;
 
+    private DroneController manualController;
+
     private void Start()
     {
         initialPosition = transform.position;
         initialRotation = transform.rotation;
+        manualController = GetComponent<DroneController>();
+
+        if (showZonesInGame && !isSwarmMode)
+        {
+            CreateZoneVisuals();
+        }
+    }
+
+    private void CreateZoneVisuals()
+    {
+        if (targetZones == null) return;
+
+        // Create a standard semi-transparent green material
+        Material zoneMat = new Material(Shader.Find("Standard"));
+        zoneMat.color = new Color(0f, 1f, 0f, 0.3f);
+        
+        // Configure standard shader for transparency
+        zoneMat.SetFloat("_Mode", 3);
+        zoneMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        zoneMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        zoneMat.SetInt("_ZWrite", 0);
+        zoneMat.DisableKeyword("_ALPHATEST_ON");
+        zoneMat.EnableKeyword("_ALPHABLEND_ON");
+        zoneMat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        zoneMat.renderQueue = 3000;
+
+        foreach (Collider zone in targetZones)
+        {
+            if (zone != null)
+            {
+                GameObject visualCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                visualCube.name = "ZoneVisual_" + zone.gameObject.name;
+                
+                // Position and scale it to match the zone bounds exactly
+                visualCube.transform.position = zone.bounds.center;
+                visualCube.transform.localScale = zone.bounds.size;
+                
+                // Remove the collider so it doesn't block the drone
+                Destroy(visualCube.GetComponent<Collider>());
+                
+                // Apply the transparent material
+                Renderer rend = visualCube.GetComponent<Renderer>();
+                if (rend != null) rend.material = zoneMat;
+            }
+        }
     }
 
     public void AddWaypointToPlan(Transform newWaypoint)
@@ -49,7 +104,10 @@ public class AutonomousFlightController : MonoBehaviour
     {
         if (flightPath.Count > 0)
         {
+            if (manualController != null) manualController.enabled = false;
+            
             isFlying = true;
+            isReturningToLaunch = false; // Normal flight out
             Debug.Log("Taking off! Executing flight plan...");
             if (flightCoroutine != null) StopCoroutine(flightCoroutine);
             flightCoroutine = StartCoroutine(FollowPathRoutine());
@@ -62,6 +120,14 @@ public class AutonomousFlightController : MonoBehaviour
 
     private IEnumerator FollowPathRoutine()
     {
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.useGravity = false;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
         while (currentWaypointIndex < flightPath.Count)
         {
             Transform target = flightPath[currentWaypointIndex];
@@ -70,20 +136,75 @@ public class AutonomousFlightController : MonoBehaviour
             // on the outer edge of the waypoint's physical collider.
             while (Vector3.Distance(transform.position, target.position) > 0.5f)
             {
-                transform.position = Vector3.MoveTowards(transform.position, target.position, flightSpeed * Time.deltaTime);
-                transform.LookAt(target);
-                yield return null;
+                // Prevent the drone from pitching straight up/down by keeping the look target at the drone's current height
+                Vector3 lookTarget = new Vector3(target.position.x, transform.position.y, target.position.z);
+                
+                if (rb != null)
+                {
+                    Vector3 nextPos = Vector3.MoveTowards(rb.position, target.position, flightSpeed * Time.fixedDeltaTime);
+                    rb.MovePosition(nextPos);
+                    
+                    if (Vector3.Distance(rb.position, lookTarget) > 0.5f)
+                    {
+                        Vector3 dir = (lookTarget - rb.position).normalized;
+                        if (dir != Vector3.zero) 
+                        {
+                            Quaternion targetRot = Quaternion.LookRotation(dir);
+                            rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRot, 5f * Time.fixedDeltaTime));
+                        }
+                    }
+                }
+                else
+                {
+                    transform.position = Vector3.MoveTowards(transform.position, target.position, flightSpeed * Time.fixedDeltaTime);
+                    if (Vector3.Distance(transform.position, lookTarget) > 0.5f)
+                    {
+                        Vector3 dir = (lookTarget - transform.position).normalized;
+                        if (dir != Vector3.zero)
+                        {
+                            Quaternion targetRot = Quaternion.LookRotation(dir);
+                            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 5f * Time.fixedDeltaTime);
+                        }
+                    }
+                }
+                
+                yield return new WaitForFixedUpdate();
             }
 
-            Debug.Log($"Scanning Waypoint {currentWaypointIndex + 1}...");
-            yield return new WaitForSeconds(scanTimePerWaypoint);
+            if (scanTimePerWaypoint > 0f)
+            {
+                Debug.Log($"Scanning Waypoint {currentWaypointIndex + 1}...");
+                yield return new WaitForSeconds(scanTimePerWaypoint);
+            }
+            
             currentWaypointIndex++;
+        }
+
+        if (isSwarmMode)
+        {
+            if (isReturningToLaunch)
+            {
+                Debug.Log("Swarm Drone RTL Complete! Landing safely.");
+                isFlying = false;
+                if (rb != null) rb.useGravity = true;
+                if (OnFlightComplete != null) OnFlightComplete.Invoke(this);
+            }
+            else
+            {
+                Debug.Log("Swarm Drone reached sector! Hovering in place.");
+                // We do NOT restore gravity or trigger OnFlightComplete here.
+                // We want the drone to just sit and hover until RTL is called.
+            }
+            yield break; 
         }
 
         Debug.Log("Flight Plan Complete! Landing...");
         isFlying = false;
+        
+        if (rb != null) rb.useGravity = true;
+        if (manualController != null && !isSwarmMode) manualController.enabled = true; // Only give control back if not in swarm mode
 
-        // --- DYNAMIC GRADING INJECTED HERE ---
+        // --- DYNAMIC GRADING INJECTED HERE (Mission 3 only) ---
         float finalGrade = CalculateGrade();
         Debug.Log($"Mission Complete! Final Grade: {finalGrade}%");
 
@@ -152,6 +273,36 @@ public class AutonomousFlightController : MonoBehaviour
         }
     }
 
+    public void ExecuteRTL()
+    {
+        Debug.Log("Executing Return To Launch (RTL)...");
+        if (flightCoroutine != null) StopCoroutine(flightCoroutine);
+
+        if (manualController != null) manualController.enabled = false;
+
+        flightPath.Clear();
+        currentWaypointIndex = 0;
+
+        // 1. Ascend to safe altitude at current location
+        GameObject rtlAscent = new GameObject("RTLWaypoint_Ascent");
+        rtlAscent.transform.position = new Vector3(transform.position.x, 12.5f, transform.position.z);
+        AddWaypointToPlan(rtlAscent.transform);
+
+        // 2. Travel to safe altitude directly above launch pad
+        GameObject rtlHover = new GameObject("RTLWaypoint_Hover");
+        rtlHover.transform.position = new Vector3(initialPosition.x, 12.5f, initialPosition.z);
+        AddWaypointToPlan(rtlHover.transform);
+
+        // 3. Descend to launch pad
+        GameObject rtlLand = new GameObject("RTLWaypoint_Land");
+        rtlLand.transform.position = initialPosition;
+        AddWaypointToPlan(rtlLand.transform);
+
+        isFlying = true;
+        isReturningToLaunch = true; // We are now heading home
+        flightCoroutine = StartCoroutine(FollowPathRoutine());
+    }
+
     public void ResetMission()
     {
         if (flightCoroutine != null)
@@ -177,6 +328,16 @@ public class AutonomousFlightController : MonoBehaviour
         }
         flightPath.Clear();
 
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.useGravity = true;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        if (manualController != null && !isSwarmMode) manualController.enabled = true;
+
         if (pathLine != null)
         {
             pathLine.positionCount = 0;
@@ -190,5 +351,137 @@ public class AutonomousFlightController : MonoBehaviour
         }
 
         Debug.Log("Mission reset. Please place new waypoints and try again.");
+    }
+
+    // --- NEW SYNCHRONIZED SWARM STATE MACHINE METHODS ---
+
+    public void SwarmFlyTo(Vector3[] points, System.Action onComplete)
+    {
+        if (flightCoroutine != null) StopCoroutine(flightCoroutine);
+        if (manualController != null) manualController.enabled = false;
+        isFlying = true;
+        flightCoroutine = StartCoroutine(SwarmFlyRoutine(points, onComplete));
+    }
+
+    private IEnumerator SwarmFlyRoutine(Vector3[] points, System.Action onComplete)
+    {
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.useGravity = false;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        foreach (Vector3 target in points)
+        {
+            while (Vector3.Distance(transform.position, target) > 0.5f)
+            {
+                Vector3 lookTarget = new Vector3(target.x, transform.position.y, target.z);
+                
+                if (rb != null)
+                {
+                    Vector3 nextPos = Vector3.MoveTowards(rb.position, target, flightSpeed * Time.fixedDeltaTime);
+                    rb.MovePosition(nextPos);
+                    
+                    if (Vector3.Distance(rb.position, lookTarget) > 0.5f)
+                    {
+                        Vector3 dir = (lookTarget - rb.position).normalized;
+                        if (dir != Vector3.zero) 
+                        {
+                            Quaternion targetRot = Quaternion.LookRotation(dir);
+                            rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRot, 5f * Time.fixedDeltaTime));
+                        }
+                    }
+                }
+                else
+                {
+                    transform.position = Vector3.MoveTowards(transform.position, target, flightSpeed * Time.fixedDeltaTime);
+                    if (Vector3.Distance(transform.position, lookTarget) > 0.5f)
+                    {
+                        Vector3 dir = (lookTarget - transform.position).normalized;
+                        if (dir != Vector3.zero)
+                        {
+                            Quaternion targetRot = Quaternion.LookRotation(dir);
+                            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 5f * Time.fixedDeltaTime);
+                        }
+                    }
+                }
+                yield return new WaitForFixedUpdate();
+            }
+        }
+
+        if (onComplete != null) onComplete.Invoke();
+    }
+
+    public void SwarmScan360(System.Action onComplete)
+    {
+        if (flightCoroutine != null) StopCoroutine(flightCoroutine);
+        flightCoroutine = StartCoroutine(SwarmScanRoutine(onComplete));
+    }
+
+    private IEnumerator SwarmScanRoutine(System.Action onComplete)
+    {
+        Rigidbody rb = GetComponent<Rigidbody>();
+        float totalRotation = 0f;
+        
+        while (totalRotation < 360f)
+        {
+            float step = scanSpeed * Time.fixedDeltaTime;
+            totalRotation += step;
+
+            if (rb != null)
+            {
+                Quaternion deltaRot = Quaternion.Euler(0, step, 0);
+                rb.MoveRotation(rb.rotation * deltaRot);
+            }
+            else
+            {
+                transform.Rotate(0, step, 0);
+            }
+            yield return new WaitForFixedUpdate();
+        }
+
+        if (onComplete != null) onComplete.Invoke();
+    }
+
+    public void SwarmLand(Vector3 landPoint, System.Action onComplete)
+    {
+        if (flightCoroutine != null) StopCoroutine(flightCoroutine);
+        flightCoroutine = StartCoroutine(SwarmLandRoutine(landPoint, onComplete));
+    }
+
+    private IEnumerator SwarmLandRoutine(Vector3 landPoint, System.Action onComplete)
+    {
+        yield return StartCoroutine(SwarmFlyRoutine(new Vector3[] { landPoint }, null));
+        
+        isFlying = false;
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null) rb.useGravity = true;
+        if (manualController != null) manualController.enabled = true;
+        
+        if (onComplete != null) onComplete.Invoke();
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (targetZones == null) return;
+
+        Gizmos.color = new Color(0f, 1f, 0f, 0.3f); // Semi-transparent green
+        foreach (Collider zone in targetZones)
+        {
+            if (zone != null)
+            {
+                // Draw a solid translucent cube
+                Gizmos.DrawCube(zone.bounds.center, zone.bounds.size);
+                
+                // Draw a solid wireframe border
+                Gizmos.color = Color.green;
+                Gizmos.DrawWireCube(zone.bounds.center, zone.bounds.size);
+                
+                // Reset color for the next zone in the array
+                Gizmos.color = new Color(0f, 1f, 0f, 0.3f);
+            }
+        }
     }
 }

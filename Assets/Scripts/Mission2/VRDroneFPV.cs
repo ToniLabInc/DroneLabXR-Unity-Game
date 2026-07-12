@@ -28,7 +28,14 @@ public class VRDroneFPV : MonoBehaviour
     [Range(0f, 20f)]
     public float yawSmoothSpeed = 0f; // 0 = instant (most immersive for FPV)
 
+    [Header("Comfort Settings (Vignette)")]
+    [Tooltip("If true, a black shadow fades in around the edges when moving fast.")]
+    public bool useVignette = true;
+    public float maxVignetteIntensity = 0.8f;
+
     private float _currentYaw;
+    private UnityEngine.UI.RawImage _vignetteImage;
+    private Rigidbody _droneRb;
 
     private void Awake()
     {
@@ -75,6 +82,10 @@ public class VRDroneFPV : MonoBehaviour
         // Initialize yaw and snap to starting position
         _currentYaw = droneTransform.eulerAngles.y;
         SnapToPosition();
+
+        // Setup Vignette
+        _droneRb = droneTransform.GetComponent<Rigidbody>();
+        if (useVignette) SetupVignette();
     }
 
     private void LateUpdate()
@@ -101,6 +112,25 @@ public class VRDroneFPV : MonoBehaviour
         }
 
         transform.rotation = Quaternion.Euler(0f, _currentYaw, 0f);
+
+        // --- VIGNETTE UPDATE ---
+        if (useVignette && _droneRb != null && _vignetteImage != null)
+        {
+            float speed = _droneRb.linearVelocity.magnitude;
+            float angularSpeed = _droneRb.angularVelocity.magnitude;
+
+            // Trigger vignette if moving faster than 3 m/s, maxes out at 10 m/s
+            float speedIntensity = Mathf.InverseLerp(3f, 10f, speed);
+            // Trigger vignette if turning faster than 0.5 rad/s, maxes out at 2 rad/s
+            float turnIntensity = Mathf.InverseLerp(0.5f, 2.0f, angularSpeed);
+
+            float targetAlpha = Mathf.Clamp01(Mathf.Max(speedIntensity, turnIntensity)) * maxVignetteIntensity;
+
+            float currentAlpha = _vignetteImage.color.a;
+            currentAlpha = Mathf.Lerp(currentAlpha, targetAlpha, Time.deltaTime * 3f); // Smooth fade
+            
+            _vignetteImage.color = new Color(0, 0, 0, currentAlpha);
+        }
     }
 
     private void SnapToPosition()
@@ -130,5 +160,47 @@ public class VRDroneFPV : MonoBehaviour
         {
             cam.cullingMask &= ~(1 << hiddenLayer);
         }
+    }
+
+    private void SetupVignette()
+    {
+        // 1. Create a Canvas right in front of the camera
+        GameObject canvasObj = new GameObject("VignetteCanvas");
+        canvasObj.transform.SetParent(transform);
+        canvasObj.transform.localPosition = new Vector3(0, 0, 0.4f);
+        canvasObj.transform.localRotation = Quaternion.identity;
+
+        Canvas canvas = canvasObj.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        
+        RectTransform rt = canvasObj.GetComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(1.5f, 1.5f); 
+
+        // 2. Create the RawImage and assign the radial gradient texture
+        _vignetteImage = canvasObj.AddComponent<UnityEngine.UI.RawImage>();
+        _vignetteImage.texture = CreateVignetteTexture();
+        _vignetteImage.raycastTarget = false;
+        _vignetteImage.color = new Color(0, 0, 0, 0); // Start transparent
+    }
+
+    private Texture2D CreateVignetteTexture()
+    {
+        int size = 256;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Vector2 center = new Vector2(size / 2f, size / 2f);
+        float radius = size / 2f;
+        
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dist = Vector2.Distance(new Vector2(x, y), center) / radius;
+                // Soft gradient starting from 40% radius to the edge
+                float alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dist - 0.4f) * 2f)); 
+                tex.SetPixel(x, y, new Color(0, 0, 0, alpha));
+            }
+        }
+        tex.Apply();
+        return tex;
     }
 }

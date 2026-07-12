@@ -3185,9 +3185,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneFollow
   droneTransform: {fileID: 714732959}
-  mode: 0
-  fpvOffset: {x: 0, y: 0.3, z: 0.2}
-  trueFPV: 0
   localOffset: {x: 0, y: 1.5, z: -5}
   followSpeed: 5
   rotationSpeed: 3
@@ -7058,7 +7055,8 @@ PrefabInstance:
       propertyPath: droneTransform
       value: 
       objectReference: {fileID: 1740863035}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 6424152372639471383, guid: 186ff8b2c3c76bd70a9407f5dc534854, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []

@@ -1,0 +1,208 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public class SwarmUIController : MonoBehaviour
+{
+    public SwarmManager swarmManager;
+
+    [Header("UI Elements")]
+    public Button launchSwarmButton;
+    public Button drone2RTLButton;
+    
+    [Header("Sector Buttons (A, B, C)")]
+    public Image[] drone1Buttons; // Drag the 3 button Image components here
+    public Image[] drone2Buttons;
+    public Image[] drone3Buttons;
+    public Color unselectedColor = new Color(0.8f, 0.8f, 0.8f, 1f); // Grey
+    public Color selectedColor = new Color(0f, 0.8f, 0f, 1f); // Green
+
+    [Header("Emergency Feedback")]
+    public Image warningOverlay;
+    public Color warningColor = new Color(1f, 0f, 0f, 0.3f);
+    public TMPro.TextMeshProUGUI emergencyText;
+
+    private void OnEnable()
+    {
+        if (swarmManager != null)
+        {
+            swarmManager.OnSwarmReadyToLaunch += EnableLaunchButton;
+            swarmManager.OnSwarmNotReady += DisableLaunchButton;
+            swarmManager.OnEmergencyStarted += ShowEmergencyUI;
+            swarmManager.OnSectorUnassigned += UncolorButton;
+        }
+
+        if (launchSwarmButton != null)
+        {
+            launchSwarmButton.interactable = false;
+            // Force hookup the event in case the user forgot to do it in the Inspector
+            launchSwarmButton.onClick.RemoveListener(UI_LaunchSwarm);
+            launchSwarmButton.onClick.AddListener(UI_LaunchSwarm);
+        }
+        
+        if (drone2RTLButton != null)
+        {
+            drone2RTLButton.gameObject.SetActive(false);
+            // Force hookup the event in case the user forgot
+            drone2RTLButton.onClick.RemoveListener(UI_TriggerEmergencyRTL);
+            drone2RTLButton.onClick.AddListener(UI_TriggerEmergencyRTL);
+        }
+        
+        if (warningOverlay != null) warningOverlay.gameObject.SetActive(false);
+        if (emergencyText != null) emergencyText.gameObject.SetActive(false);
+        
+        ResetAllButtonColors();
+    }
+
+    private void OnDisable()
+    {
+        if (swarmManager != null)
+        {
+            swarmManager.OnSwarmReadyToLaunch -= EnableLaunchButton;
+            swarmManager.OnSwarmNotReady -= DisableLaunchButton;
+            swarmManager.OnEmergencyStarted -= ShowEmergencyUI;
+            swarmManager.OnSectorUnassigned -= UncolorButton;
+        }
+    }
+
+    private bool _isBButtonPressed = false;
+
+    private void Update()
+    {
+        // 1. Keyboard / Gamepad Exit (Fallback)
+        if ((UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.bButton.wasPressedThisFrame) ||
+            (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame))
+        {
+            UI_ExitMission();
+        }
+
+        // 2. True VR Controller Exit (Right Hand 'B' Button)
+        System.Collections.Generic.List<UnityEngine.XR.InputDevice> devices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, devices);
+        
+        if (devices.Count > 0)
+        {
+            if (devices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            {
+                if (!_isBButtonPressed)
+                {
+                    _isBButtonPressed = true;
+                    UI_ExitMission();
+                }
+            }
+            else
+            {
+                _isBButtonPressed = false;
+            }
+        }
+    }
+
+    private void ResetAllButtonColors()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            UncolorButton(0, i);
+            UncolorButton(1, i);
+            UncolorButton(2, i);
+        }
+    }
+
+    // --- SECTOR ASSIGNMENT BUTTON METHODS ---
+    // Sector indices: 0 = A, 1 = B, 2 = C
+
+    public void UI_AssignDrone1ToSector(int sectorIndex)
+    {
+        ColorButtonRow(drone1Buttons, sectorIndex);
+        swarmManager.AssignSectorToDrone(0, sectorIndex);
+    }
+
+    public void UI_AssignDrone2ToSector(int sectorIndex)
+    {
+        ColorButtonRow(drone2Buttons, sectorIndex);
+        swarmManager.AssignSectorToDrone(1, sectorIndex);
+    }
+
+    public void UI_AssignDrone3ToSector(int sectorIndex)
+    {
+        ColorButtonRow(drone3Buttons, sectorIndex);
+        swarmManager.AssignSectorToDrone(2, sectorIndex);
+    }
+
+    private void ColorButtonRow(Image[] buttonRow, int activeIndex)
+    {
+        if (buttonRow == null || buttonRow.Length != 3) return;
+        
+        for (int i = 0; i < 3; i++)
+        {
+            if (buttonRow[i] != null)
+            {
+                buttonRow[i].color = (i == activeIndex) ? selectedColor : unselectedColor;
+            }
+        }
+    }
+
+    private void UncolorButton(int droneIndex, int sectorIndex)
+    {
+        Image[] row = null;
+        if (droneIndex == 0) row = drone1Buttons;
+        else if (droneIndex == 1) row = drone2Buttons;
+        else if (droneIndex == 2) row = drone3Buttons;
+
+        if (row != null && row.Length == 3 && row[sectorIndex] != null)
+        {
+            row[sectorIndex].color = unselectedColor;
+        }
+    }
+
+    // --- MISSION CONTROL BUTTON METHODS ---
+
+    private void EnableLaunchButton()
+    {
+        if (launchSwarmButton != null) launchSwarmButton.interactable = true;
+    }
+
+    private void DisableLaunchButton()
+    {
+        if (launchSwarmButton != null) launchSwarmButton.interactable = false;
+    }
+
+    public void UI_LaunchSwarm()
+    {
+        if (launchSwarmButton != null) launchSwarmButton.interactable = false;
+        swarmManager.LaunchSwarm();
+    }
+
+    private void ShowEmergencyUI(int droneIndex)
+    {
+        if (droneIndex == 1 && drone2RTLButton != null)
+        {
+            drone2RTLButton.gameObject.SetActive(true);
+            
+            if (warningOverlay != null)
+            {
+                warningOverlay.color = warningColor;
+                warningOverlay.gameObject.SetActive(true);
+            }
+
+            if (emergencyText != null)
+            {
+                emergencyText.text = $"CRITICAL EMERGENCY!\nDrone {droneIndex + 1} Battery Failure.\nRecall Swarm Immediately!";
+                emergencyText.gameObject.SetActive(true);
+            }
+        }
+    }
+
+    public void UI_TriggerEmergencyRTL()
+    {
+        if (drone2RTLButton != null) drone2RTLButton.gameObject.SetActive(false);
+        if (warningOverlay != null) warningOverlay.gameObject.SetActive(false);
+        if (emergencyText != null) emergencyText.gameObject.SetActive(false);
+        
+        swarmManager.TriggerRTL(1); // Hardcoded to Drone 2 for MVP
+    }
+
+    public void UI_ExitMission()
+    {
+        Debug.Log("Exiting Mission 5...");
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+    }
+}

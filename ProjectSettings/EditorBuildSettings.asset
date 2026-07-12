@@ -26,6 +26,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Mission4.unity
     guid: 73553f365c19b7e1b87fd0d61b7980fa
+  - enabled: 1
+    path: Assets/Scenes/Mission5.unity
+    guid: 7fd6e91e017fe6ea79c207fcc2b542a6
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: fdaf4467f5c2a640b81b60c6310fc2d9, type: 3}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 2fe7f2dece5120cf1a60b35ac8eceb48, type: 2}
