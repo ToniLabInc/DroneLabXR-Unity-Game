@@ -27,6 +27,8 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
     public System.Action OnSwarmReadyToLaunch;
     public System.Action OnSwarmNotReady;
     public System.Action<int, int> OnSectorUnassigned; // droneIndex, sectorIndex
+    public System.Action OnMissionSuccess;
+    public System.Action OnMissionFailed;
 
     private void Start()
     {
@@ -201,10 +203,25 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
 
         if (!emergencyResolved && !missionComplete)
         {
-            Debug.LogError("[SwarmManager] Emergency ignored! Applying score penalty.");
+            Debug.LogError("[SwarmManager] Emergency ignored! Drone 2 crashes.");
             xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Ignored");
-            penaltyPoints = 20f;
-            TriggerRTL(emergencyDroneIndex);
+            
+            // Crash Drone 2
+            missionComplete = true;
+            var crashedDrone = swarmDrones[emergencyDroneIndex];
+            if (crashedDrone != null)
+            {
+                crashedDrone.StopAllCoroutines();
+                Rigidbody rb = crashedDrone.GetComponent<Rigidbody>();
+                if (rb != null)
+                {
+                    rb.isKinematic = false;
+                    rb.useGravity = true;
+                }
+            }
+
+            if (OnMissionFailed != null) OnMissionFailed.Invoke();
+            StartCoroutine(EndMissionWithDelay(0f));
         }
     }
 
@@ -262,8 +279,18 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
             Debug.Log($"[SwarmManager] Final Swarm Grade: {finalScore}");
 
             SessionManager session = FindFirstObjectByType<SessionManager>();
-            if (session != null) session.EndSessionAndSubmitGrade(finalScore);
+            
+            if (OnMissionSuccess != null) OnMissionSuccess.Invoke();
+            StartCoroutine(EndMissionWithDelay(finalScore));
         }
+    }
+
+    private IEnumerator EndMissionWithDelay(float score)
+    {
+        yield return new WaitForSeconds(5f);
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null) session.EndSessionAndSubmitGrade(score);
+        else UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
     }
 
     public Dictionary<string, object> GetTelemetryData()

@@ -29,6 +29,8 @@ public class SwarmUIController : MonoBehaviour
             swarmManager.OnSwarmNotReady += DisableLaunchButton;
             swarmManager.OnEmergencyStarted += ShowEmergencyUI;
             swarmManager.OnSectorUnassigned += UncolorButton;
+            swarmManager.OnMissionSuccess += ShowMissionSuccess;
+            swarmManager.OnMissionFailed += ShowMissionFailed;
         }
 
         if (launchSwarmButton != null)
@@ -61,6 +63,8 @@ public class SwarmUIController : MonoBehaviour
             swarmManager.OnSwarmNotReady -= DisableLaunchButton;
             swarmManager.OnEmergencyStarted -= ShowEmergencyUI;
             swarmManager.OnSectorUnassigned -= UncolorButton;
+            swarmManager.OnMissionSuccess -= ShowMissionSuccess;
+            swarmManager.OnMissionFailed -= ShowMissionFailed;
         }
     }
 
@@ -188,7 +192,7 @@ public class SwarmUIController : MonoBehaviour
 
             if (emergencyText != null)
             {
-                emergencyText.text = $"CRITICAL EMERGENCY!\nDrone {droneIndex + 1} Battery Failure.\nRecall Swarm Immediately!";
+                emergencyText.text = $"CRITICAL EMERGENCY!\nDrone {droneIndex + 1} Battery Failure.\nRecall Drone 2 Fast!";
                 emergencyText.gameObject.SetActive(true);
             }
         }
@@ -201,6 +205,38 @@ public class SwarmUIController : MonoBehaviour
         if (emergencyText != null) emergencyText.gameObject.SetActive(false);
         
         swarmManager.TriggerRTL(swarmManager.emergencyDroneIndex);
+    }
+
+    private void ShowMissionSuccess()
+    {
+        if (drone2RTLButton != null) drone2RTLButton.gameObject.SetActive(false);
+        if (warningOverlay != null)
+        {
+            warningOverlay.color = new Color(0f, 1f, 0f, 0.2f); // Green tint
+            warningOverlay.gameObject.SetActive(true);
+        }
+        if (emergencyText != null)
+        {
+            emergencyText.text = "MISSION SUCCESS!\nSwarm operations completed safely.";
+            emergencyText.color = Color.white;
+            emergencyText.gameObject.SetActive(true);
+        }
+    }
+
+    private void ShowMissionFailed()
+    {
+        if (drone2RTLButton != null) drone2RTLButton.gameObject.SetActive(false);
+        if (warningOverlay != null)
+        {
+            warningOverlay.color = new Color(1f, 0f, 0f, 0.4f); // Red tint
+            warningOverlay.gameObject.SetActive(true);
+        }
+        if (emergencyText != null)
+        {
+            emergencyText.text = "MISSION FAILED!\nDrone 2 crashed due to battery depletion.";
+            emergencyText.color = Color.white;
+            emergencyText.gameObject.SetActive(true);
+        }
     }
 
     public void UI_ExitMission()
