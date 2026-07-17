@@ -19,6 +19,11 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
     public float scanSpeed = 45f; // degrees per second
     public float scanTimePerWaypoint = 0f; // Set to 0 to fly continuously without pausing
 
+    [Header("Time Grading")]
+    public float targetTimeSeconds = 60f;
+    public float timePenaltyPerSecond = 1f;
+    private float missionStartTime = 0f;
+
     private bool isFlying = false;
     private bool isReturningToLaunch = false;
     private int currentWaypointIndex = 0;
@@ -131,6 +136,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             
             isFlying = true;
             isReturningToLaunch = false; // Normal flight out
+            missionStartTime = Time.time;
             Debug.Log("Taking off! Executing flight plan...");
             if (flightCoroutine != null) StopCoroutine(flightCoroutine);
             flightCoroutine = StartCoroutine(FollowPathRoutine());
@@ -282,6 +288,13 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             score -= (extraPoints * 5f);
             Debug.Log($"Efficiency Penalty: -{extraPoints * 5f} points for messy flight plan.");
         }
+
+        // 3. Time Penalty Check
+        float timeTaken = Time.time - missionStartTime;
+        float secondsOver = Mathf.Max(0f, timeTaken - targetTimeSeconds);
+        float timePenalty = secondsOver * timePenaltyPerSecond;
+        score -= timePenalty;
+        Debug.Log($"Time taken: {timeTaken:F1}s (Target: {targetTimeSeconds:F1}s). Time Penalty: -{timePenalty:F1} points.");
 
         return Mathf.Clamp(Mathf.Round(score), 0f, 100f);
     }

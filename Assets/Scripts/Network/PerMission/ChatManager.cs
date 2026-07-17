@@ -57,15 +57,27 @@ public class ChatManager : MonoBehaviour
         // 3. Setup the "Message Received" Listener (Background Thread)
         client.On("message", response =>
         {
-            // Parse the JSON data received from the backend
-            var data = response.GetValue<Dictionary<string, string>>();
-            
-            if (data.ContainsKey("msg"))
+            try
             {
-                string incomingMessage = data["msg"];
+                // Parse the JSON data received from the backend safely
+                var data = response.GetValue<System.Collections.Generic.Dictionary<string, object>>();
                 
-                // CRITICAL: Queue it safely! DO NOT touch chatDisplay.text here!
-                messageQueue.Enqueue(incomingMessage);
+                string incomingMessage = null;
+                if (data.ContainsKey("msg") && data["msg"] != null) incomingMessage = data["msg"].ToString();
+                else if (data.ContainsKey("message") && data["message"] != null) incomingMessage = data["message"].ToString();
+                
+                if (!string.IsNullOrEmpty(incomingMessage))
+                {
+                    string sender = data.ContainsKey("sender") && data["sender"] != null ? data["sender"].ToString() : "Professor";
+                    string formattedMessage = $"{sender}: {incomingMessage}";
+                    
+                    // CRITICAL: Queue it safely! DO NOT touch chatDisplay.text here!
+                    messageQueue.Enqueue(formattedMessage);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[ChatManager] Failed to parse incoming message: " + e.Message);
             }
         });
 

@@ -7,6 +7,8 @@ using UnityEngine.SceneManagement; // REQUIRED for TextMeshPro
 
 public class AuthManager : MonoBehaviour
 {
+    private bool isLoggingIn = false;
+
     public static string AccessToken { get; private set; }
     public static string UserId { get; private set; }
     public static string LearnerEmail { get; private set; }
@@ -47,11 +49,20 @@ public class AuthManager : MonoBehaviour
             return;
         }
 
+        // Prevent double-click race condition
+        if (isLoggingIn)
+        {
+            Debug.LogWarning("[AuthManager] Login already in progress, ignoring duplicate request.");
+            return;
+        }
+
         StartCoroutine(SendLoginRequest(emailInput, passwordInput));
     }
 
     private IEnumerator SendLoginRequest(string email, string password)
     {
+        isLoggingIn = true;
+
         // Tell the VR player we are working on it
         ShowStatusMessage("Connecting to server...", Color.yellow);
 
@@ -65,6 +76,7 @@ public class AuthManager : MonoBehaviour
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
+            request.timeout = 10;
 
             yield return request.SendWebRequest();
 
@@ -78,13 +90,43 @@ public class AuthManager : MonoBehaviour
             {
                 ShowStatusMessage("Login Failed: Incorrect email or password.", Color.red);
             }
+            // Handle data processing errors (malformed response, etc.)
+            else if (request.result == UnityWebRequest.Result.DataProcessingError)
+            {
+                ShowStatusMessage("Error: Invalid response from server.", Color.red);
+                Debug.LogError("[AuthManager] DataProcessingError: " + request.error);
+            }
             else
             {
                 // Success! 
-                ShowStatusMessage("Login Successful! Loading Garage...", Color.green);
-                
                 string responseText = request.downloadHandler.text;
                 LoginResponse responseData = JsonUtility.FromJson<LoginResponse>(responseText);
+
+                if (responseData == null)
+                {
+                    ShowStatusMessage("Error: Could not parse server response.", Color.red);
+                    Debug.LogError("[AuthManager] JSON parse returned null.");
+                    isLoggingIn = false;
+                    yield break;
+                }
+
+                if (string.IsNullOrEmpty(responseData.access_token))
+                {
+                    ShowStatusMessage("Error: Server did not return an access token.", Color.red);
+                    Debug.LogError("[AuthManager] access_token is null or empty.");
+                    isLoggingIn = false;
+                    yield break;
+                }
+
+                if (responseData.user == null || string.IsNullOrEmpty(responseData.user.id))
+                {
+                    ShowStatusMessage("Error: Server did not return user data.", Color.red);
+                    Debug.LogError("[AuthManager] user or user.id is null.");
+                    isLoggingIn = false;
+                    yield break;
+                }
+
+                ShowStatusMessage("Login Successful! Loading Garage...", Color.green);
 
                 AccessToken = responseData.access_token;
                 UserId = responseData.user.id;
@@ -93,6 +135,8 @@ public class AuthManager : MonoBehaviour
                 SceneManager.LoadScene("Menu");
             }
         }
+
+        isLoggingIn = false;
     }
 
     // A handy helper function to change the text and color at the same time

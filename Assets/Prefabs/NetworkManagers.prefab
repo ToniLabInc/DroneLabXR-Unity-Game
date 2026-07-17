@@ -75,6 +75,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VideoStreamManager
   streamCamera: {fileID: 0}
+  streamResolution: 0
 --- !u!114 &7091371158766802261
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -99,3 +100,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 054bb178601665c61aa0904773b614ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TelemetryManager
+  sendInterval: 1.5
+  simulateHeavySensors: 0

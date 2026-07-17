@@ -17,6 +17,7 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
     public int emergencyDroneIndex = 1; // Drone 2
     public float timeUntilEmergency = 5f;
     public float emergencyReactionTime = 10f;
+    private float actualReactionTime = 0f;
     private bool emergencyTriggered = false;
     private bool emergencyResolved = false;
     private float penaltyPoints = 0f;
@@ -193,11 +194,11 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
 
         if (OnEmergencyStarted != null) OnEmergencyStarted.Invoke(emergencyDroneIndex);
 
-        float reactTimer = 0f;
-        while (!emergencyResolved && reactTimer < emergencyReactionTime)
+        actualReactionTime = 0f;
+        while (!emergencyResolved && actualReactionTime < emergencyReactionTime)
         {
             if (missionComplete) yield break; // Cancel if mission finishes
-            reactTimer += Time.deltaTime;
+            actualReactionTime += Time.deltaTime;
             yield return null;
         }
 
@@ -206,6 +207,8 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
             Debug.LogError("[SwarmManager] Emergency ignored! Drone 2 crashes.");
             xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Ignored");
             
+            penaltyPoints += 35f; // User requested 35% penalty
+
             // Crash Drone 2
             missionComplete = true;
             var crashedDrone = swarmDrones[emergencyDroneIndex];
@@ -221,7 +224,7 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
             }
 
             if (OnMissionFailed != null) OnMissionFailed.Invoke();
-            StartCoroutine(EndMissionWithDelay(0f));
+            StartCoroutine(EndMissionWithDelay(Mathf.Clamp(100f - penaltyPoints, 0f, 100f)));
         }
     }
 
@@ -230,7 +233,12 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
         if (emergencyTriggered && !emergencyResolved && droneIndex == emergencyDroneIndex)
         {
             emergencyResolved = true;
-            Debug.Log($"[SwarmManager] Drone {droneIndex + 1} DETACHED from Swarm for Emergency RTL.");
+            
+            // Calculate time penalty based on reaction time (max 15% penalty if they take the full 10s)
+            float timePenalty = (actualReactionTime / emergencyReactionTime) * 15f;
+            penaltyPoints += timePenalty;
+            
+            Debug.Log($"[SwarmManager] Drone {droneIndex + 1} DETACHED for Emergency RTL. Reaction: {actualReactionTime:F1}s, Time Penalty: {timePenalty:F1}");
             
             xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Resolved");
             

@@ -14,10 +14,10 @@ public class VideoStreamManager : MonoBehaviour
 
     [Header("WebRTC Stress Testing")]
     [Tooltip("The resolution to capture the camera at")]
-    public StreamResolution streamResolution = StreamResolution.Res4K;
+    public StreamResolution streamResolution = StreamResolution.Res720p;
 
     [Tooltip("The maximum bitrate to allow WebRTC to use in Mbps")]
-    public int targetBitrateMbps = 25;
+    public int targetBitrateMbps = 2;
 
     private RTCPeerConnection peerConnection;
     private VideoStreamTrack videoTrack;

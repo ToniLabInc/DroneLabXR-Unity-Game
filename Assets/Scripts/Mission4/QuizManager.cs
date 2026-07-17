@@ -38,6 +38,10 @@ public class QuizManager : MonoBehaviour
     private Color correctColor = Color.green;
     private Color wrongColor = Color.red;
 
+    // Exit Button Logic
+    private List<UnityEngine.XR.InputDevice> cachedDevices = new List<UnityEngine.XR.InputDevice>();
+    private bool _isBButtonPressed = false;
+
     void Start()
     {
         // Cache the text components from the buttons
@@ -198,5 +202,58 @@ public class QuizManager : MonoBehaviour
             list[i] = list[randomIndex];
             list[randomIndex] = temp;
         }
+    }
+
+    private void Update()
+    {
+        // 1. Keyboard / Gamepad Exit (Fallback)
+        if ((UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.bButton.wasPressedThisFrame) ||
+            (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame))
+        {
+            UI_ExitMission();
+        }
+
+        // 2. True VR Controller Exit (Right Hand 'B' Button)
+        cachedDevices.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, cachedDevices);
+        
+        if (cachedDevices.Count > 0)
+        {
+            if (cachedDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            {
+                if (!_isBButtonPressed)
+                {
+                    _isBButtonPressed = true;
+                    UI_ExitMission();
+                }
+            }
+            else
+            {
+                _isBButtonPressed = false;
+            }
+        }
+    }
+
+    public void UI_ExitMission()
+    {
+        Debug.Log("Aborting Mission 4...");
+        questionText.text = "Aborting Quiz...\nSaving Progress...";
+        
+        // Prevent further answering
+        buttonA.gameObject.SetActive(false);
+        buttonB.gameObject.SetActive(false);
+        buttonC.gameObject.SetActive(false);
+        buttonD.gameObject.SetActive(false);
+        isTransitioning = true;
+
+        float partialGrade = 0f;
+        if (activeQuestions.Count > 0)
+        {
+            partialGrade = ((float)score / activeQuestions.Count) * 100f;
+        }
+
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null) session.EndSessionAndSubmitGrade(partialGrade);
+        else UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
     }
 }
