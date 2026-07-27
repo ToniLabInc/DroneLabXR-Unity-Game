@@ -32,7 +32,14 @@ public class DroneFollow : MonoBehaviour
         // Smoothly move the camera to that position
         transform.position = Vector3.Lerp(transform.position, targetPosition, followSpeed * Time.deltaTime);
 
-        // Smoothly rotate the camera to look in the drone's flight direction
-        transform.rotation = Quaternion.Slerp(transform.rotation, flatDroneRotation, rotationSpeed * Time.deltaTime);
+        // Smoothly rotate the camera to ALWAYS look exactly at the drone!
+        // This guarantees the camera never "leans forward or backwards" when the drone pitches,
+        // while keeping the drone perfectly centered on the dashboard stream.
+        Vector3 directionToDrone = droneTransform.position - transform.position;
+        if (directionToDrone != Vector3.zero)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(directionToDrone);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
+        }
     }
 }

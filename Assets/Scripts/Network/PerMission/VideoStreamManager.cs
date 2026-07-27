@@ -19,6 +19,9 @@ public class VideoStreamManager : MonoBehaviour
     [Tooltip("The maximum bitrate to allow WebRTC to use in Mbps")]
     public int targetBitrateMbps = 2;
 
+    [Tooltip("The maximum framerate (FPS) to capture and stream the video at. Lower this to save massive bandwidth.")]
+    public uint targetFPS = 30;
+
     private RTCPeerConnection peerConnection;
     private VideoStreamTrack videoTrack;
     private Coroutine webRtcUpdateCoroutine;
@@ -39,7 +42,34 @@ public class VideoStreamManager : MonoBehaviour
 
     private IEnumerator StartWebRTCStream()
     {
-        // Fallback to Main Camera if not set
+        // 1. Find and Stabilize the Stream Camera
+        if (streamCamera == null)
+        {
+            GameObject scObj = GameObject.Find("StreamCamera");
+            if (scObj != null)
+            {
+                streamCamera = scObj.GetComponent<Camera>();
+                
+                // If it's a child of the drone, it inherits wild pitch/roll. Unparent it and use DroneFollow instead!
+                if (streamCamera != null)
+                {
+                    streamCamera.transform.SetParent(null); // Detach from drone to stop nausea-inducing rotation
+
+                    DroneFollow df = streamCamera.GetComponent<DroneFollow>();
+                    if (df == null)
+                    {
+                        df = streamCamera.gameObject.AddComponent<DroneFollow>();
+                        GameObject drone = GameObject.FindGameObjectWithTag("Player");
+                        if (drone != null)
+                        {
+                            df.droneTransform = drone.transform;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback to Main Camera if still not set
         if (streamCamera == null)
         {
             streamCamera = Camera.main;
@@ -72,8 +102,15 @@ public class VideoStreamManager : MonoBehaviour
             parameters.encodings[0].maxBitrate = targetBps;
             // WebRTC minBitrate is often not strictly enforced in all browsers, but we set it just in case
             parameters.encodings[0].minBitrate = targetBps / 2;
+            
+            // Apply Framerate limit
+            if (targetFPS > 0)
+            {
+                parameters.encodings[0].maxFramerate = targetFPS;
+            }
+
             sender.SetParameters(parameters);
-            Debug.Log($"[VideoStream] Enforcing Video Bitrate: {targetBitrateMbps} Mbps at {width}x{height}");
+            Debug.Log($"[VideoStream] Enforcing Video Bitrate: {targetBitrateMbps} Mbps, FPS: {targetFPS}, at {width}x{height}");
         }
 
         // 4. Create the SDP Offer (Telling the server what video format we are sending)
@@ -95,8 +132,8 @@ public class VideoStreamManager : MonoBehaviour
         string sdpOffer = peerConnection.LocalDescription.sdp;
 
         // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8889)
-        // URL Format: http://HOST:8889/session_<session_id>/whip
-        string whipUrl = $"http://{NetworkConfig.HOST}:8889/{SessionManager.RoomKey}/whip";
+        // URL Format: http://MEDIAMTX_HOST:8889/session_<session_id>/whip
+        string whipUrl = $"http://{NetworkConfig.MEDIAMTX_HOST}:8889/{SessionManager.RoomKey}/whip";
         
         using (UnityWebRequest request = new UnityWebRequest(whipUrl, "POST"))
         {

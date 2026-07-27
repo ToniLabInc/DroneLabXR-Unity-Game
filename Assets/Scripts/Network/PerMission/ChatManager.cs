@@ -68,8 +68,8 @@ public class ChatManager : MonoBehaviour
                 
                 if (!string.IsNullOrEmpty(incomingMessage))
                 {
-                    string sender = data.ContainsKey("sender") && data["sender"] != null ? data["sender"].ToString() : "Professor";
-                    string formattedMessage = $"{sender}: {incomingMessage}";
+                    string senderStr = data.ContainsKey("sender") && data["sender"] != null ? data["sender"].ToString() : "";
+                    string formattedMessage = string.IsNullOrEmpty(senderStr) ? incomingMessage : $"{senderStr}: {incomingMessage}";
                     
                     // CRITICAL: Queue it safely! DO NOT touch chatDisplay.text here!
                     messageQueue.Enqueue(formattedMessage);

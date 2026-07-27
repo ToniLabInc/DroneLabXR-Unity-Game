@@ -76,6 +76,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VideoStreamManager
   streamCamera: {fileID: 0}
   streamResolution: 0
+  targetBitrateMbps: 1
+  targetFPS: 30
 --- !u!114 &7091371158766802261
 MonoBehaviour:
   m_ObjectHideFlags: 0

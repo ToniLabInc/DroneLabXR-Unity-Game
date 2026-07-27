@@ -803,13 +803,15 @@ Where:
 
 **Script:** `NetworkConfig.cs` — Static configuration class.
 
-| Setting        | Default                                      | Description             |
-| -------------- | -------------------------------------------- | ----------------------- |
-| `HOST`         | `localhost`                                  | Backend server hostname |
-| `PORT`         | `3000`                                       | Backend REST API port   |
-| `MEDIA_PORT`   | `8889`                                       | MediaMTX WHIP/WHEP port |
-| `BASE_URL`     | `http://localhost:3000`                      | Computed base URL       |
-| `LRS_ENDPOINT` | `http://localhost:3000/data/xAPI/statements` | xAPI LRS endpoint       |
+| Setting         | Default                 | Description                                      |
+| --------------- | ----------------------- | ------------------------------------------------ |
+| `HOST`          | `100.117.150.82`        | Base IP for API, Chat, Telemetry, and xAPI       |
+| `MEDIAMTX_HOST` | `100.65.201.0`          | Dedicated IP for the MediaMTX WebRTC server      |
+| `ApiUrl`        | `http://HOST:8000`      | Computed base REST API URL                       |
+| `ChatUrl`       | `http://HOST:5000`      | Computed Chat URL                                |
+| `xApiUrl`       | `http://HOST:8000/...`  | Computed xAPI LRS endpoint                       |
+| `RtmpPublishUrl`| `rtmp://MEDIAMTX_HOST...`| Computed MediaMTX RTMP URL                       |
+| `HlsPlaybackUrl`| `http://MEDIAMTX_HOST...`| Computed MediaMTX HLS URL                        |
 
 ### 8.2 Authentication
 
@@ -882,11 +884,15 @@ The chat UI is mounted on the player's left wrist in VR via `WristChatSetup.cs`.
 
 **Script:** `VideoStreamManager.cs`
 
-| Setting            | Default              | Description             |
-| ------------------ | -------------------- | ----------------------- |
-| `streamResolution` | `Res720p`            | 720p (1280 × 720)       |
-| `targetBitrateMbps`| 2                    | 2 Mbps                  |
-| `streamName`       | `"{RoomKey}"`        | Dynamic per-session key |
+| Setting             | Default              | Description                                          |
+| ------------------- | -------------------- | ---------------------------------------------------- |
+| `streamResolution`  | `Res720p`            | Target stream resolution (720p or 4K)                |
+| `targetBitrateMbps` | 2                    | WebRTC target bitrate (Mbps) for bandwidth control   |
+| `targetFPS`         | 30                   | Target framerate to reduce load on Tailscale relays  |
+| `streamName`        | `"{RoomKey}"`        | Dynamic per-session WebRTC key                       |
+
+> [!TIP]
+> **Stream Camera Stabilization:** `VideoStreamManager.cs` automatically detects if the `StreamCamera` is a child of the drone in the scene. If so, it dynamically unparents it and attaches `DroneFollow.cs` at runtime. This prevents the camera from inheriting the drone's wild pitch/roll, ensuring the stream stays perfectly level and centered.
 
 #### Protocol Flow
 
@@ -1199,7 +1205,7 @@ Save this script as `push_to_quest.sh` on the ORO Testbed (`chmod +x push_to_que
 
 # --- CONFIGURATION ---
 APK_NAME="Mission3.apk" 
-PACKAGE_NAME="com.YourCompany.DroneGame" 
+PACKAGE_NAME="gr.uop.DroneLabXR" 
 ACTIVITY_NAME="com.unity3d.player.UnityPlayerActivity"
 # ---------------------
 
