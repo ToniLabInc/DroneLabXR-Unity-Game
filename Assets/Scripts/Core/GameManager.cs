@@ -33,6 +33,9 @@ public class GameManager : MonoBehaviour
     {
         if (instance == null) instance = this;
         else Destroy(gameObject);
+
+        // Lock to 90 FPS on Meta Quest 3S to minimize Median MTP latency
+        Application.targetFrameRate = 90;
     }
     
     void Start()

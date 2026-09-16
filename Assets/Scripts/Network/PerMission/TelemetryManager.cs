@@ -91,10 +91,11 @@ public class TelemetryManager : MonoBehaviour
         networkPing = new Ping(NetworkConfig.HOST);
 
         // Streaming loop
+        WaitForSeconds waitInterval = new WaitForSeconds(sendInterval);
         while (isStreaming && webSocket.State == WebSocketState.Open)
         {
             SendTelemetryFrame();
-            yield return new WaitForSeconds(sendInterval);
+            yield return waitInterval;
         }
     }
 

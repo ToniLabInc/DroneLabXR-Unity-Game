@@ -30,7 +30,7 @@ public class VRDroneFPV : MonoBehaviour
 
     [Header("Comfort Settings (Vignette)")]
     [Tooltip("If true, a black shadow fades in around the edges when moving fast.")]
-    public bool useVignette = true;
+    public bool useVignette = false;
     public float maxVignetteIntensity = 0.8f;
 
     private float _currentYaw;

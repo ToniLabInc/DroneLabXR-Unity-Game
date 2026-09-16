@@ -6,26 +6,25 @@ using Unity.WebRTC;
 
 public class VideoStreamManager : MonoBehaviour
 {
-    public enum StreamResolution { Res720p, Res1080p, Res4K }
+    public enum StreamResolution { Res540p, Res720p, Res1080p, Res4K }
 
     [Header("Camera Settings")]
     [Tooltip("The camera that will stream to the dashboard")]
     public Camera streamCamera;
 
-    [Header("WebRTC Stress Testing")]
-    [Tooltip("The resolution to capture the camera at")]
+    [Header("WebRTC Stream Settings")]
+    [Tooltip("The resolution to capture the camera at. Res720p or Res540p gives lowest RTT and MTP.")]
     public StreamResolution streamResolution = StreamResolution.Res720p;
 
-    [Tooltip("The maximum bitrate to allow WebRTC to use in Mbps")]
-    public int targetBitrateMbps = 2;
+    [Tooltip("The maximum bitrate in Mbps. 1.2 - 1.5 Mbps prevents bufferbloat, minimizing RTT and Jitter.")]
+    public float targetBitrateMbps = 1.5f;
 
-    [Tooltip("The maximum framerate (FPS) to capture and stream the video at. Lower this to save massive bandwidth.")]
+    [Tooltip("The maximum framerate (FPS) to capture and stream the video at.")]
     public uint targetFPS = 30;
 
     private RTCPeerConnection peerConnection;
     private VideoStreamTrack videoTrack;
     private Coroutine webRtcUpdateCoroutine;
-
     public void StartStreaming()
     {
         if (string.IsNullOrEmpty(SessionManager.RoomKey))
@@ -34,7 +33,6 @@ public class VideoStreamManager : MonoBehaviour
             return;
         }
 
-        Debug.Log("Initializing WebRTC Encoder...");
         if (webRtcUpdateCoroutine == null)
             webRtcUpdateCoroutine = StartCoroutine(WebRTC.Update());
         StartCoroutine(StartWebRTCStream());
@@ -81,26 +79,43 @@ public class VideoStreamManager : MonoBehaviour
             yield break;
         }
 
+        // Strip heavy rendering features from StreamCamera to protect Quest GPU framerate and minimize Median MTP
+        if (streamCamera != Camera.main)
+        {
+            streamCamera.allowHDR = false;
+            streamCamera.allowMSAA = false;
+
+            var camData = streamCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (camData != null)
+            {
+                camData.renderShadows = false; // Saves huge draw calls on Quest
+                camData.renderPostProcessing = false;
+                camData.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.None;
+                camData.requiresColorOption = UnityEngine.Rendering.Universal.CameraOverrideOption.Off;
+                camData.requiresDepthOption = UnityEngine.Rendering.Universal.CameraOverrideOption.Off;
+            }
+        }
+
         // 2. Set up the WebRTC Connection
         peerConnection = new RTCPeerConnection();
 
         // 3. Capture the Camera as a WebRTC Video Track based on selected resolution
-        int width = 1920;
-        int height = 1080;
-        if (streamResolution == StreamResolution.Res720p) { width = 1280; height = 720; }
+        int width = 1280;
+        int height = 720;
+        if (streamResolution == StreamResolution.Res540p) { width = 960; height = 540; }
+        else if (streamResolution == StreamResolution.Res1080p) { width = 1920; height = 1080; }
         else if (streamResolution == StreamResolution.Res4K) { width = 3840; height = 2160; }
 
         videoTrack = streamCamera.CaptureStreamTrack(width, height); 
         var sender = peerConnection.AddTrack(videoTrack);
 
-        // Force Bitrate Limits for Stress Testing
+        // Force Bitrate Limits to eliminate bufferbloat and packet bursts
         var parameters = sender.GetParameters();
         if (parameters.encodings != null && parameters.encodings.Length > 0)
         {
             // Convert Mbps to bps
-            ulong targetBps = (ulong)targetBitrateMbps * 1000000;
+            ulong targetBps = (ulong)(targetBitrateMbps * 1000000f);
             parameters.encodings[0].maxBitrate = targetBps;
-            // WebRTC minBitrate is often not strictly enforced in all browsers, but we set it just in case
             parameters.encodings[0].minBitrate = targetBps / 2;
             
             // Apply Framerate limit

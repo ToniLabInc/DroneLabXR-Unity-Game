@@ -7,7 +7,7 @@ public static class NetworkConfig
     public static string HOST = "100.117.150.82"; 
 
     // 2. Set your MediaMTX server IP here! (If hosted on a separate machine)
-    public static string MEDIAMTX_HOST = "100.65.201.0";
+    public static string MEDIAMTX_HOST = "100.72.75.118";
 
     // 3. The script automatically builds all the derived URLs for you
     public static string ApiUrl => $"http://{HOST}:8000";

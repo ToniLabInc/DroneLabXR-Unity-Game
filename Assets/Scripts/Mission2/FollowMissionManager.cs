@@ -30,7 +30,7 @@ public class FollowMissionManager : MonoBehaviour
     public float maxFollowDistance = 20f;
 
     [Tooltip("Seconds the player can stay out of range before failing the mission.")]
-    public float outOfRangeGracePeriod = 3f;
+    public float outOfRangeGracePeriod = 4f;
 
     [Tooltip("Seconds the player must stay within range at the end to succeed (Once mode).")]
     public float missionSuccessHoldTime = 2f;
@@ -103,11 +103,23 @@ public class FollowMissionManager : MonoBehaviour
 
     private void Start()
     {
+        Application.targetFrameRate = 90;
+
         if (playerDrone == null || enemyDrone == null)
         {
             Debug.LogError("[FollowMissionManager] Player or Enemy Drone not assigned!", this);
             enabled = false;
             return;
+        }
+
+        // Auto-assign the enemy drone waypoint component if not set in inspector
+        if (enemyDroneWaypoint == null)
+        {
+            enemyDroneWaypoint = enemyDrone.GetComponent<EnemyDroneWaypoint>();
+            if (enemyDroneWaypoint == null)
+            {
+                Debug.LogWarning("[FollowMissionManager] EnemyDroneWaypoint component missing on enemyDrone!");
+            }
         }
 
         // Cache the player's starting transform for in-place resets
