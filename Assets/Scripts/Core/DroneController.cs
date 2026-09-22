@@ -90,8 +90,53 @@ public class DroneController : MonoBehaviour
         UpdateVisualRotation();
     }
 
+    private Transform xrCameraRigRoot;
+
+    private void LateUpdate()
+    {
+        // When flying via Gamepad remotely (headset sitting on a desk in the lab),
+        // smoothly position the XR camera rig behind the drone so the player has a full 3rd-person chase view!
+        if (useGamepad)
+        {
+            if (xrCameraRigRoot == null && Camera.main != null)
+            {
+                xrCameraRigRoot = Camera.main.transform.root;
+            }
+
+            if (xrCameraRigRoot != null && xrCameraRigRoot != transform)
+            {
+                Quaternion flatRot = Quaternion.Euler(0, transform.eulerAngles.y, 0);
+                Vector3 targetPos = transform.position + (flatRot * new Vector3(0, 1.2f, -3.2f));
+                xrCameraRigRoot.position = Vector3.Lerp(xrCameraRigRoot.position, targetPos, Time.deltaTime * 6f);
+
+                Vector3 lookTarget = transform.position + (Vector3.up * 0.3f);
+                Vector3 dir = lookTarget - xrCameraRigRoot.position;
+                if (dir != Vector3.zero)
+                {
+                    xrCameraRigRoot.rotation = Quaternion.Slerp(xrCameraRigRoot.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 6f);
+                }
+            }
+        }
+    }
+
     private void CheckForInputSwitch()
     {
+        // Auto-switch to Gamepad immediately if any stick or button is touched
+        if (Gamepad.current != null)
+        {
+            if (Gamepad.current.leftStick.ReadValue().sqrMagnitude > 0.05f ||
+                Gamepad.current.rightStick.ReadValue().sqrMagnitude > 0.05f ||
+                Gamepad.current.buttonSouth.wasPressedThisFrame ||
+                Gamepad.current.selectButton.wasPressedThisFrame)
+            {
+                if (!useGamepad)
+                {
+                    useGamepad = true;
+                    Debug.Log("[DroneController] Gamepad input detected - Switched to Gamepad Control Mode.");
+                }
+            }
+        }
+
         // Toggle via Keyboard 'G'
         if (Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame)
         {

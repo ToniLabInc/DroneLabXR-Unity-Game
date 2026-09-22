@@ -37,10 +37,10 @@ public class FollowMissionManager : MonoBehaviour
 
     [Header("Restart Settings")]
     [Tooltip("If true, reloads the entire scene on fail. If false, resets in-place.")]
-    public bool reloadSceneOnFail = false;
+    public bool reloadSceneOnFail = true;
 
     [Tooltip("Delay in seconds before the mission restarts after failing.")]
-    public float restartDelay = 2f;
+    public float restartDelay = 1.5f;
 
     [Tooltip("Where to teleport the player drone on in-place restart. Leave empty to use the original spawn position.")]
     public Transform playerSpawnPoint;
@@ -129,8 +129,60 @@ public class FollowMissionManager : MonoBehaviour
         StartMission();
     }
 
+    private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedVRDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+    private bool _isVRBButtonPressed = false;
+
     private void Update()
     {
+        // Exit on 'B' button (Keyboard B/Esc, Gamepad B/buttonEast, VR Controller Right 'B')
+        var kb = Keyboard.current;
+        var gp = Gamepad.current;
+
+        bool exitPressed = false;
+        if (kb != null)
+        {
+            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                exitPressed = true;
+            if (kb.rKey.wasPressedThisFrame)
+            {
+                TriggerFail("Manual Restart");
+                return;
+            }
+        }
+
+        if (gp != null && gp.buttonEast.wasPressedThisFrame)
+        {
+            exitPressed = true;
+        }
+
+        // VR Right Controller Secondary Button ('B')
+        cachedVRDevices.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+            UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, 
+            cachedVRDevices);
+
+        if (cachedVRDevices.Count > 0)
+        {
+            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            {
+                if (!_isVRBButtonPressed)
+                {
+                    _isVRBButtonPressed = true;
+                    exitPressed = true;
+                }
+            }
+            else
+            {
+                _isVRBButtonPressed = false;
+            }
+        }
+
+        if (exitPressed)
+        {
+            ExitMission();
+            return;
+        }
+
         if (State != MissionState.Active) return;
 
         float distance      = Vector3.Distance(playerDrone.position, enemyDrone.position);
@@ -260,6 +312,12 @@ public class FollowMissionManager : MonoBehaviour
         State = MissionState.Failed;
         Debug.LogWarning($"[FollowMissionManager] Mission FAILED — Reason: {reason}");
 
+        if (statusText != null)
+        {
+            statusText.text = $"[FAILED] {reason.ToUpper()}\nRESTARTING MISSION...";
+            statusText.color = Color.red;
+        }
+
         StartCoroutine(RestartAfterDelay());
     }
     // ─────────────────────────────────────────────
@@ -270,14 +328,8 @@ public class FollowMissionManager : MonoBehaviour
     {
         yield return new WaitForSeconds(restartDelay);
 
-        if (reloadSceneOnFail)
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-        }
-        else
-        {
-            ResetInPlace();
-        }
+        // Always reload the entire scene to cleanly restart the entire mission (drone, enemy, HUD, triggers)
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     private void ResetInPlace()
@@ -348,7 +400,12 @@ public class FollowMissionManager : MonoBehaviour
 
     private void GoToMainMenu(InputAction.CallbackContext context)
     {
-        Debug.Log("B Button Pressed! Aborting Mission...");
+        ExitMission();
+    }
+
+    public void ExitMission()
+    {
+        Debug.Log("B Button Pressed! Aborting Mission 2...");
         Time.timeScale = 1f; 
 
         if (statusText != null)
@@ -357,7 +414,7 @@ public class FollowMissionManager : MonoBehaviour
             statusText.color = Color.yellow;
         }
 
-        // --- NEW DLXR BACKEND LOGIC ---
+        // --- DLXR BACKEND LOGIC ---
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {

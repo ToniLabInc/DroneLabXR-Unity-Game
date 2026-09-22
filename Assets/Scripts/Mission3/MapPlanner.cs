@@ -104,6 +104,107 @@ public class MapPlanner : MonoBehaviour
             // Match the real drone's Y-axis rotation
             liveDroneMarker.transform.rotation = Quaternion.Euler(0, realDrone.eulerAngles.y, 0);
         }
+
+        // Remote Gamepad and Keyboard Controls for Mission 3
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        var gp = UnityEngine.InputSystem.Gamepad.current;
+
+        bool exitRequested = false;
+
+        if (kb != null)
+        {
+            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) exitRequested = true;
+            if (kb.pKey.wasPressedThisFrame) RemoteAutoPlanRoute();
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) RemoteExecuteFlight();
+        }
+
+        if (gp != null)
+        {
+            if (gp.buttonEast.wasPressedThisFrame) exitRequested = true;
+            if (gp.yButton.wasPressedThisFrame) RemoteAutoPlanRoute();
+            if (gp.aButton.wasPressedThisFrame || gp.startButton.wasPressedThisFrame) RemoteExecuteFlight();
+        }
+
+        // VR Right Controller Secondary Button ('B')
+        CheckVRBButton(ref exitRequested);
+
+        if (exitRequested)
+        {
+            ExitMission();
+            return;
+        }
+    }
+
+    private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedVRDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+    private bool _isVRBButtonPressed = false;
+
+    private void CheckVRBButton(ref bool exitRequested)
+    {
+        if (exitRequested) return;
+        cachedVRDevices.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+            UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, 
+            cachedVRDevices);
+
+        if (cachedVRDevices.Count > 0)
+        {
+            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            {
+                if (!_isVRBButtonPressed)
+                {
+                    _isVRBButtonPressed = true;
+                    exitRequested = true;
+                }
+            }
+            else
+            {
+                _isVRBButtonPressed = false;
+            }
+        }
+    }
+
+    public void RemoteAutoPlanRoute()
+    {
+        if (droneBrain == null) return;
+
+        // Auto-place waypoints through each target zone
+        if (droneBrain.targetZones != null)
+        {
+            foreach (var zone in droneBrain.targetZones)
+            {
+                if (zone != null)
+                {
+                    Vector3 zonePos = zone.bounds.center;
+                    zonePos.y = flightAltitude;
+                    GameObject wp = Instantiate(realWaypointPrefab, zonePos, Quaternion.identity);
+                    droneBrain.AddWaypointToPlan(wp.transform);
+                    SpawnMiniMarker(zonePos, miniWaypointPrefab, "SCAN");
+                }
+            }
+        }
+
+        // Add final finish zone waypoint
+        if (realFinalZone != null)
+        {
+            Vector3 finalPos = realFinalZone.position;
+            finalPos.y = flightAltitude;
+            GameObject finalWp = Instantiate(realWaypointPrefab, finalPos, Quaternion.identity);
+            droneBrain.AddWaypointToPlan(finalWp.transform);
+        }
+
+        Debug.Log("[MapPlanner] Route auto-planned across all target zones!");
+    }
+
+    public void RemoteExecuteFlight()
+    {
+        if (droneBrain != null)
+        {
+            if (droneBrain.flightPath.Count == 0)
+            {
+                RemoteAutoPlanRoute();
+            }
+            droneBrain.ExecuteFlightPlan();
+        }
     }
 
     private void OnEnable()
@@ -132,8 +233,14 @@ public class MapPlanner : MonoBehaviour
 
     private void GoToMainMenu(InputAction.CallbackContext context)
     {
+        ExitMission();
+    }
+
+    public void ExitMission()
+    {
+        Debug.Log("B Button Pressed! Aborting Mission 3...");
         Time.timeScale = 1f;
-        // In Mission 3, if they quit early, we can just give a 0 or skip submitting grade
+        // In Mission 3, if they quit early, we submit grade 0 or return to menu
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null) session.EndSessionAndSubmitGrade(0f);
         else UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");

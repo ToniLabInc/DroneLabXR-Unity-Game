@@ -206,14 +206,18 @@ public class QuizManager : MonoBehaviour
 
     private void Update()
     {
-        // 1. Keyboard / Gamepad Exit (Fallback)
-        if ((UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.bButton.wasPressedThisFrame) ||
-            (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame))
-        {
-            UI_ExitMission();
-        }
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        var gp = UnityEngine.InputSystem.Gamepad.current;
 
-        // 2. True VR Controller Exit (Right Hand 'B' Button)
+        // 1. Exit Check on 'B' (Keyboard B / Escape, Gamepad B / buttonEast)
+        bool exitRequested = false;
+        if (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+            exitRequested = true;
+
+        if (gp != null && gp.buttonEast.wasPressedThisFrame)
+            exitRequested = true;
+
+        // True VR Controller Exit (Right Hand 'B' Button)
         cachedDevices.Clear();
         UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, cachedDevices);
         
@@ -224,13 +228,37 @@ public class QuizManager : MonoBehaviour
                 if (!_isBButtonPressed)
                 {
                     _isBButtonPressed = true;
-                    UI_ExitMission();
+                    exitRequested = true;
                 }
             }
             else
             {
                 _isBButtonPressed = false;
             }
+        }
+
+        if (exitRequested)
+        {
+            UI_ExitMission();
+            return;
+        }
+
+        // 2. Keyboard / Gamepad Remote Quiz Answers
+        if (kb != null)
+        {
+            if (kb.aKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) OnAnswerSelected("A", buttonA);
+            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) OnAnswerSelected("B", buttonB);
+            if (kb.cKey.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) OnAnswerSelected("C", buttonC);
+            if (kb.dKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) OnAnswerSelected("D", buttonD);
+        }
+
+        if (gp != null)
+        {
+            // D-Pad or Face buttons for answers (X = A, A = B, Y = C, R1 = D)
+            if (gp.dpad.up.wasPressedThisFrame || gp.xButton.wasPressedThisFrame) OnAnswerSelected("A", buttonA);
+            if (gp.dpad.left.wasPressedThisFrame || gp.aButton.wasPressedThisFrame) OnAnswerSelected("B", buttonB);
+            if (gp.dpad.right.wasPressedThisFrame || gp.yButton.wasPressedThisFrame) OnAnswerSelected("C", buttonC);
+            if (gp.dpad.down.wasPressedThisFrame || gp.rightShoulder.wasPressedThisFrame) OnAnswerSelected("D", buttonD);
         }
     }
 

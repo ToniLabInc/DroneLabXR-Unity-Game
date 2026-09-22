@@ -98,6 +98,55 @@ public class GameManager : MonoBehaviour
             SceneManager.LoadScene(mainMenuSceneName);
         }
     }
+    private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedVRDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+    private bool _isVRBButtonPressed = false;
+
+    private void Update()
+    {
+        // Exit on 'B' button (Keyboard B/Esc, Gamepad B/buttonEast, VR Right Controller B)
+        var kb = Keyboard.current;
+        var gp = Gamepad.current;
+
+        bool exitRequested = false;
+
+        if (kb != null)
+        {
+            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                exitRequested = true;
+        }
+
+        if (gp != null && gp.buttonEast.wasPressedThisFrame)
+        {
+            exitRequested = true;
+        }
+
+        // VR Right Controller Secondary Button ('B')
+        cachedVRDevices.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+            UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, 
+            cachedVRDevices);
+
+        if (cachedVRDevices.Count > 0)
+        {
+            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            {
+                if (!_isVRBButtonPressed)
+                {
+                    _isVRBButtonPressed = true;
+                    exitRequested = true;
+                }
+            }
+            else
+            {
+                _isVRBButtonPressed = false;
+            }
+        }
+
+        if (exitRequested)
+        {
+            ExitMission();
+        }
+    }
     
     private void OnEnable()
     {
@@ -119,6 +168,12 @@ public class GameManager : MonoBehaviour
 
     private void GoToMainMenu(InputAction.CallbackContext context)
     {
+        ExitMission();
+    }
+
+    public void ExitMission()
+    {
+        Debug.Log("B Button Pressed! Aborting Mission 1...");
         Time.timeScale = 1f; 
         ShowInstruction("Aborting Mission...\nSaving current progress...");
         

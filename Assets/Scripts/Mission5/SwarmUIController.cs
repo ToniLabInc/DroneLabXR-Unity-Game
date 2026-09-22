@@ -72,11 +72,34 @@ public class SwarmUIController : MonoBehaviour
 
     private void Update()
     {
-        // 1. Keyboard / Gamepad Exit (Fallback)
-        if ((UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.bButton.wasPressedThisFrame) ||
-            (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame))
+        // 1. Keyboard / Gamepad Remote Swarm Controls
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        var gp = UnityEngine.InputSystem.Gamepad.current;
+
+        if (kb != null)
+        {
+            if (kb.digit1Key.wasPressedThisFrame) UI_AssignDrone1ToSector(0); // Sector A
+            if (kb.digit2Key.wasPressedThisFrame) UI_AssignDrone2ToSector(1); // Sector B
+            if (kb.digit3Key.wasPressedThisFrame) UI_AssignDrone3ToSector(2); // Sector C
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) UI_LaunchSwarm();
+            if (kb.eKey.wasPressedThisFrame) UI_TriggerEmergencyRTL();
+        }
+
+        if (gp != null)
+        {
+            if (gp.dpad.left.wasPressedThisFrame) UI_AssignDrone1ToSector(0);
+            if (gp.dpad.up.wasPressedThisFrame) UI_AssignDrone2ToSector(1);
+            if (gp.dpad.right.wasPressedThisFrame) UI_AssignDrone3ToSector(2);
+            if (gp.aButton.wasPressedThisFrame) UI_LaunchSwarm();
+            if (gp.yButton.wasPressedThisFrame || gp.rightShoulder.wasPressedThisFrame) UI_TriggerEmergencyRTL();
+        }
+
+        // 2. Keyboard / Gamepad Exit ('B' button)
+        if ((gp != null && (gp.buttonEast.wasPressedThisFrame || gp.bButton.wasPressedThisFrame)) ||
+            (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)))
         {
             UI_ExitMission();
+            return;
         }
 
         // 2. True VR Controller Exit (Right Hand 'B' Button)

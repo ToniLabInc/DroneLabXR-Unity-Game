@@ -39,6 +39,14 @@ public class DroneBorderControl : MonoBehaviour
 
     private void ResetDrone()
     {
+        // In Mission 2 (Follow Mission), hitting borders or obstacle fails and restarts the entire mission
+        FollowMissionManager followMission = Object.FindFirstObjectByType<FollowMissionManager>();
+        if (followMission != null && followMission.State == FollowMissionManager.MissionState.Active)
+        {
+            followMission.TriggerFail("Collision with Obstacle / Border");
+            return;
+        }
+
         // 1. Reset Position and Rotation
         transform.position = respawnPosition;
         transform.rotation = Quaternion.identity;
@@ -51,6 +59,5 @@ public class DroneBorderControl : MonoBehaviour
         }
 
         Debug.Log("Drone hit the border! Resetting to origin.");
-        
     }
 }

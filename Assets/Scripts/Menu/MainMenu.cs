@@ -28,6 +28,19 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene("Mission5");
     }
 
+    private void Update()
+    {
+        var gamepad = UnityEngine.InputSystem.Gamepad.current;
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+
+        // Number keys 1-5 or Gamepad buttons to select missions remotely
+        if ((kb != null && kb.digit1Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.up.wasPressedThisFrame)) LoadMission1();
+        if ((kb != null && kb.digit2Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.right.wasPressedThisFrame)) LoadMission2();
+        if ((kb != null && kb.digit3Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.down.wasPressedThisFrame)) LoadMission3();
+        if ((kb != null && kb.digit4Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.left.wasPressedThisFrame)) LoadMission4();
+        if ((kb != null && kb.digit5Key.wasPressedThisFrame) || (gamepad != null && gamepad.rightShoulder.wasPressedThisFrame)) LoadMission5();
+    }
+
     public void QuitGame()
     {
         // This closes the game

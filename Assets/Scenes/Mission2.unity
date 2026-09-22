@@ -189526,7 +189526,7 @@ MonoBehaviour:
   maxFollowDistance: 20
   outOfRangeGracePeriod: 5
   missionSuccessHoldTime: 2
-  reloadSceneOnFail: 0
+  reloadSceneOnFail: 1
   restartDelay: 1
   playerSpawnPoint: {fileID: 890092705}
   statusText: {fileID: 0}
