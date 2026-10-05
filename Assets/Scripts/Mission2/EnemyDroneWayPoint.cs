@@ -89,14 +89,26 @@ public class EnemyDroneWaypoint : MonoBehaviour
         SnapToStart();
     }
 
+    [Header("Pause / Staging")]
+    [Tooltip("If true, the drone will not move along the route until flight is started.")]
+    public bool isPaused = false;
+
     private void Update()
     {
-        if (_routeCompleted || waypoints.Length == 0) return;
+        if (isPaused || _routeCompleted || waypoints.Length == 0) return;
 
         MoveTowardsWaypoint();
         ApplyHover();
         RotateTowardsTarget();
         CheckWaypointReached();
+    }
+
+    /// <summary>
+    /// Pause or unpause waypoint traversal.
+    /// </summary>
+    public void SetPaused(bool paused)
+    {
+        isPaused = paused;
     }
 
     // ─────────────────────────────────────────────

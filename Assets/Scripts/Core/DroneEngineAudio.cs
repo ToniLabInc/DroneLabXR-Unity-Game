@@ -3,31 +3,139 @@ using UnityEngine;
 [RequireComponent(typeof(AudioSource))]
 public class DroneEngineAudio : MonoBehaviour
 {
-    [Header("Engine Sound Settings")]
-    public float idlePitch = 0.8f;      // How it sounds when hovering
-    public float maxPitch = 2.0f;       // How high it whines at top speed
-    public float speedForMaxPitch = 20f; // The speed required to hit max pitch
+    [Header("Pitch Settings")]
+    [Tooltip("Audio pitch when idling on the ground or steady hover")]
+    [Range(0.2f, 1.5f)] public float idlePitch = 0.75f;
 
-    private AudioSource audioSource;
-    private Rigidbody rb;
+    [Tooltip("Maximum audio pitch under full throttle punch and high speed")]
+    [Range(1.0f, 3.0f)] public float maxPitch = 1.95f;
+
+    [Tooltip("Forward/flight speed (m/s) required for maximum airspeed contribution")]
+    public float speedForMaxPitch = 18f;
+
+    [Tooltip("How fast pitch interpolates to prevent glitchy jumps")]
+    public float pitchSmoothSpeed = 8f;
+
+    [Header("Volume Settings")]
+    [Tooltip("Volume during quiet hover/idle")]
+    [Range(0.0f, 1.0f)] public float minVolume = 0.35f;
+
+    [Tooltip("Volume under heavy motor load / full throttle")]
+    [Range(0.0f, 1.0f)] public float maxVolume = 0.85f;
+
+    [Tooltip("How fast volume interpolates")]
+    public float volumeSmoothSpeed = 6f;
+
+    [Header("Responsiveness & Blending")]
+    [Tooltip("Weight of throttle stick / motor thrust (0 to 1). Provides instant whine when throttling up!")]
+    [Range(0f, 1f)] public float throttleWeight = 0.65f;
+
+    [Tooltip("Weight of drone physical flight speed (0 to 1)")]
+    [Range(0f, 1f)] public float velocityWeight = 0.35f;
+
+    [Header("VR 3D Spatial Audio Settings")]
+    [Tooltip("Automatically configure AudioSource for optimal 3D spatialization in VR")]
+    public bool autoConfigure3DAudio = true;
+
+    [Tooltip("Doppler intensity in VR (1.0 = realistic Doppler shift as drone flies past)")]
+    [Range(0f, 2f)] public float dopplerLevel = 1.0f;
+
+    [Tooltip("Distance (meters) where sound starts attenuating")]
+    public float minDistance = 1.5f;
+
+    [Tooltip("Distance (meters) beyond which engine sound is barely audible")]
+    public float maxDistance = 50f;
+
+    [Header("Optional References (Auto-detected if unassigned)")]
+    [SerializeField] private DroneController droneController;
+    [SerializeField] private Rigidbody rb;
+    [SerializeField] private AudioSource audioSource;
+
+    private void Awake()
+    {
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        if (rb == null) rb = GetComponentInParent<Rigidbody>();
+        if (droneController == null) droneController = GetComponentInParent<DroneController>();
+
+        if (autoConfigure3DAudio && audioSource != null)
+        {
+            SetupSpatialAudio();
+        }
+    }
 
     private void Start()
     {
-        audioSource = GetComponent<AudioSource>();
-        rb = GetComponentInParent<Rigidbody>(); 
+        // Re-check references in Start in case parent hierarchy initialized late
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        if (rb == null) rb = GetComponentInParent<Rigidbody>();
+        if (droneController == null) droneController = GetComponentInParent<DroneController>();
+
+        if (audioSource != null && !audioSource.isPlaying && audioSource.clip != null)
+        {
+            audioSource.Play();
+        }
+    }
+
+    private void SetupSpatialAudio()
+    {
+        // 1.0 = Full 3D spatialized sound (crucial for VR immersion)
+        audioSource.spatialBlend = 1.0f;
+        audioSource.spatialize = true;
+        audioSource.spatializePostEffects = true;
+        audioSource.rolloffMode = AudioRolloffMode.Logarithmic;
+        audioSource.minDistance = minDistance;
+        audioSource.maxDistance = maxDistance;
+        audioSource.dopplerLevel = dopplerLevel;
+        audioSource.loop = true;
     }
 
     private void Update()
     {
-        if (rb == null || audioSource == null) return;
+        if (audioSource == null) return;
 
-        // Get the current speed of the drone from its Rigidbody
-        float currentSpeed = rb.linearVelocity.magnitude;
+        // 1. Velocity factor (0.0 to 1.0)
+        float currentSpeed = (rb != null) ? rb.linearVelocity.magnitude : 0f;
+        float speedFactor = Mathf.Clamp01(currentSpeed / Mathf.Max(speedForMaxPitch, 0.1f));
 
-        // Calculate what the pitch should be based on our speed
-        float targetPitch = Mathf.Lerp(idlePitch, maxPitch, currentSpeed / speedForMaxPitch);
+        // 2. Throttle / Motor Load factor (0.0 to 1.0)
+        float throttleFactor;
+        if (droneController != null)
+        {
+            throttleFactor = droneController.MotorLoadRatio;
+        }
+        else
+        {
+            // Standalone fallback: rely entirely on velocity
+            throttleFactor = speedFactor;
+        }
 
-        // Smoothly transition to that new pitch so it doesn't sound glitchy
-        audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, Time.deltaTime * 5f);
+        // 3. Blend factors: throttle gives instantaneous response, speed sustains high-speed pass
+        float totalWeight = throttleWeight + velocityWeight;
+        float engineLoad = (totalWeight > 0.0001f)
+            ? Mathf.Clamp01((throttleFactor * throttleWeight + speedFactor * velocityWeight) / totalWeight)
+            : throttleFactor;
+
+        // 4. Calculate target pitch and volume
+        float targetPitch = Mathf.Lerp(idlePitch, maxPitch, engineLoad);
+        float targetVolume = Mathf.Lerp(minVolume, maxVolume, engineLoad);
+
+        // 5. Smoothly transition to prevent audio stutter or popping
+        audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, Time.deltaTime * pitchSmoothSpeed);
+        audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, Time.deltaTime * volumeSmoothSpeed);
+    }
+
+    /// <summary>
+    /// Editor helper to validate / preview 3D settings.
+    /// </summary>
+    private void OnValidate()
+    {
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        if (autoConfigure3DAudio && audioSource != null)
+        {
+            audioSource.spatialBlend = 1.0f;
+            audioSource.minDistance = minDistance;
+            audioSource.maxDistance = maxDistance;
+            audioSource.dopplerLevel = dopplerLevel;
+        }
     }
 }

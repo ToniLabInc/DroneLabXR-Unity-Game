@@ -50,6 +50,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 529dcba381505424c83c6675bf61b80c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneController
+  useGamepad: 0
   mass: 1
   maxThrust: 20
   hoverThrust: 9.81
@@ -62,11 +63,10 @@ MonoBehaviour:
   linearDragCoefficient: 1
   angularDragCoefficient: 3
   inputDeadzone: 0.2
-  throttleAction: {fileID: 8868646499873091822, guid: fdaf4467f5c2a640b81b60c6310fc2d9, type: 3}
-  yawAction: {fileID: 7240173976756300956, guid: fdaf4467f5c2a640b81b60c6310fc2d9, type: 3}
-  pitchAction: {fileID: -1034073416161276042, guid: fdaf4467f5c2a640b81b60c6310fc2d9, type: 3}
-  rollAction: {fileID: 2687584624864279512, guid: fdaf4467f5c2a640b81b60c6310fc2d9, type: 3}
+  leftThumbstick: {fileID: 0}
+  rightThumbstick: {fileID: 0}
   currentYRotation: 0
+  isFlightEnabled: 1
 --- !u!114 &3773130265339625181
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -145,16 +145,16 @@ AudioSource:
   m_PlayOnAwake: 1
   m_Volume: 1
   m_Pitch: 1
-  Loop: 0
+  Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 1.5
+  MaxDistance: 50
   Pan2D: 0
-  rolloffMode: 1
+  rolloffMode: 0
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -240,8 +240,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneEngineAudio
   idlePitch: 0.75
-  maxPitch: 1
+  maxPitch: 1.95
   speedForMaxPitch: 20
+  pitchSmoothSpeed: 8
+  minVolume: 0.35
+  maxVolume: 0.85
+  volumeSmoothSpeed: 6
+  throttleWeight: 0.65
+  velocityWeight: 0.35
+  autoConfigure3DAudio: 1
+  dopplerLevel: 1
+  minDistance: 1.5
+  maxDistance: 50
+  droneController: {fileID: 0}
+  rb: {fileID: 0}
+  audioSource: {fileID: 2629098576480409290}
 --- !u!1001 &6474873348841857937
 PrefabInstance:
   m_ObjectHideFlags: 0

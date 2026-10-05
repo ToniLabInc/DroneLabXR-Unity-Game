@@ -12,15 +12,24 @@ public class AuthManager : MonoBehaviour
     public static string AccessToken { get; private set; }
     public static string UserId { get; private set; }
     public static string LearnerEmail { get; private set; }
+    public static string DisplayName { get; private set; }
+    public static string Username { get; private set; }
 
     [Header("UI Feedback")]
     [Tooltip("Drag your Text_LoginStatus here")]
     public TextMeshProUGUI statusText; 
 
+    [Header("Quick / Dev Login Credentials")]
+    [Tooltip("Default username or email used when clicking Login without typing")]
+    public string defaultUsername = "student1";
+    [Tooltip("Default password used when clicking Login without typing")]
+    public string defaultPassword = "Xr7-903bf3878e32d26c"; 
+
     // --- JSON DATA STRUCTURES ---
     [System.Serializable]
     private class LoginPayload
     {
+        public string username; // Moodle username or email
         public string email;
         public string password;
     }
@@ -29,24 +38,32 @@ public class AuthManager : MonoBehaviour
     private class UserData
     {
         public string id;
+        public string email;
         public string display_name;
+        public string username;
+        public string role;
     }
 
     [System.Serializable]
     private class LoginResponse
     {
         public string access_token;
+        public string token;
         public UserData user;
     }
 
     // --- THE LOGIN FUNCTION ---
     public void LoginUser(string emailInput, string passwordInput)
     {
-        // Don't let them try to log in with empty boxes!
-        if (string.IsNullOrEmpty(emailInput) || string.IsNullOrEmpty(passwordInput))
+        // Guard against empty or placeholder text
+        if (string.IsNullOrWhiteSpace(emailInput) || emailInput.Trim().StartsWith("Enter ", System.StringComparison.OrdinalIgnoreCase))
         {
-            ShowStatusMessage("Please enter email and password.", Color.red);
-            return;
+            emailInput = defaultUsername;
+        }
+
+        if (string.IsNullOrWhiteSpace(passwordInput) || passwordInput.Trim().StartsWith("Enter ", System.StringComparison.OrdinalIgnoreCase))
+        {
+            passwordInput = defaultPassword;
         }
 
         // Prevent double-click race condition
@@ -59,17 +76,22 @@ public class AuthManager : MonoBehaviour
         StartCoroutine(SendLoginRequest(emailInput, passwordInput));
     }
 
-    private IEnumerator SendLoginRequest(string email, string password)
+    private IEnumerator SendLoginRequest(string usernameOrEmail, string password)
     {
         isLoggingIn = true;
 
         // Tell the VR player we are working on it
         ShowStatusMessage("Connecting to server...", Color.yellow);
 
-        LoginPayload payload = new LoginPayload { email = email, password = password };
+        LoginPayload payload = new LoginPayload 
+        { 
+            username = usernameOrEmail,
+            email = usernameOrEmail, 
+            password = password 
+        };
         string jsonData = JsonUtility.ToJson(payload);
 
-        string endpoint = NetworkConfig.ApiUrl + "/auth/login";
+        string endpoint = NetworkConfig.LoginUrl;
         using (UnityWebRequest request = new UnityWebRequest(endpoint, "POST"))
         {
             byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonData);
@@ -83,16 +105,19 @@ public class AuthManager : MonoBehaviour
             // Check for network errors (like the server being offline)
             if (request.result == UnityWebRequest.Result.ConnectionError)
             {
+                VRHapticFeedback.Warning();
                 ShowStatusMessage("Network Error: Could not reach server.", Color.red);
             }
             // Check for login errors (wrong password)
             else if (request.result == UnityWebRequest.Result.ProtocolError)
             {
-                ShowStatusMessage("Login Failed: Incorrect email or password.", Color.red);
+                VRHapticFeedback.Warning();
+                ShowStatusMessage("Login Failed: Incorrect username/email or password.", Color.red);
             }
             // Handle data processing errors (malformed response, etc.)
             else if (request.result == UnityWebRequest.Result.DataProcessingError)
             {
+                VRHapticFeedback.Warning();
                 ShowStatusMessage("Error: Invalid response from server.", Color.red);
                 Debug.LogError("[AuthManager] DataProcessingError: " + request.error);
             }
@@ -104,6 +129,7 @@ public class AuthManager : MonoBehaviour
 
                 if (responseData == null)
                 {
+                    VRHapticFeedback.Warning();
                     ShowStatusMessage("Error: Could not parse server response.", Color.red);
                     Debug.LogError("[AuthManager] JSON parse returned null.");
                     isLoggingIn = false;
@@ -112,6 +138,7 @@ public class AuthManager : MonoBehaviour
 
                 if (string.IsNullOrEmpty(responseData.access_token))
                 {
+                    VRHapticFeedback.Warning();
                     ShowStatusMessage("Error: Server did not return an access token.", Color.red);
                     Debug.LogError("[AuthManager] access_token is null or empty.");
                     isLoggingIn = false;
@@ -120,19 +147,24 @@ public class AuthManager : MonoBehaviour
 
                 if (responseData.user == null || string.IsNullOrEmpty(responseData.user.id))
                 {
+                    VRHapticFeedback.Warning();
                     ShowStatusMessage("Error: Server did not return user data.", Color.red);
                     Debug.LogError("[AuthManager] user or user.id is null.");
                     isLoggingIn = false;
                     yield break;
                 }
 
+                VRHapticFeedback.Success();
                 ShowStatusMessage("Login Successful! Loading Garage...", Color.green);
 
                 AccessToken = responseData.access_token;
                 UserId = responseData.user.id;
-                LearnerEmail = email;
+                LearnerEmail = !string.IsNullOrEmpty(responseData.user.email) ? responseData.user.email : usernameOrEmail;
+                DisplayName = !string.IsNullOrEmpty(responseData.user.display_name) ? responseData.user.display_name : usernameOrEmail;
+                Username = !string.IsNullOrEmpty(responseData.user.username) ? responseData.user.username : usernameOrEmail;
 
-                SceneManager.LoadScene("Menu");
+                Debug.Log($"[AuthManager] Logged in as: {DisplayName} ({LearnerEmail})");
+                VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
             }
         }
 
@@ -155,7 +187,6 @@ public class AuthManager : MonoBehaviour
     
     public void DevLogin()
     {
-        // Hardcode your actual testing credentials here!
-        StartCoroutine(SendLoginRequest("student.dlxr@test.com", "StudentPass!123"));
+        StartCoroutine(SendLoginRequest(defaultUsername, defaultPassword));
     }
 }

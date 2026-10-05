@@ -192,6 +192,7 @@ public class MapPlanner : MonoBehaviour
             droneBrain.AddWaypointToPlan(finalWp.transform);
         }
 
+        VRHapticFeedback.Click();
         Debug.Log("[MapPlanner] Route auto-planned across all target zones!");
     }
 
@@ -238,12 +239,13 @@ public class MapPlanner : MonoBehaviour
 
     public void ExitMission()
     {
+        VRHapticFeedback.Click();
         Debug.Log("B Button Pressed! Aborting Mission 3...");
         Time.timeScale = 1f;
         // In Mission 3, if they quit early, we submit grade 0 or return to menu
         SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(0f);
-        else UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        if (session != null) session.EndSessionAndSubmitGrade(0f, "aborted");
+        else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
     }
 
     private void OnMapClicked(InputAction.CallbackContext context)

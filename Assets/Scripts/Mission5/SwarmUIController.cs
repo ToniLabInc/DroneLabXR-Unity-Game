@@ -141,18 +141,21 @@ public class SwarmUIController : MonoBehaviour
 
     public void UI_AssignDrone1ToSector(int sectorIndex)
     {
+        VRHapticFeedback.Click();
         ColorButtonRow(drone1Buttons, sectorIndex);
         swarmManager.AssignSectorToDrone(0, sectorIndex);
     }
 
     public void UI_AssignDrone2ToSector(int sectorIndex)
     {
+        VRHapticFeedback.Click();
         ColorButtonRow(drone2Buttons, sectorIndex);
         swarmManager.AssignSectorToDrone(1, sectorIndex);
     }
 
     public void UI_AssignDrone3ToSector(int sectorIndex)
     {
+        VRHapticFeedback.Click();
         ColorButtonRow(drone3Buttons, sectorIndex);
         swarmManager.AssignSectorToDrone(2, sectorIndex);
     }
@@ -198,6 +201,7 @@ public class SwarmUIController : MonoBehaviour
     public void UI_LaunchSwarm()
     {
         if (launchSwarmButton != null) launchSwarmButton.interactable = false;
+        VRHapticFeedback.Success();
         swarmManager.LaunchSwarm();
     }
 
@@ -223,6 +227,7 @@ public class SwarmUIController : MonoBehaviour
 
     public void UI_TriggerEmergencyRTL()
     {
+        VRHapticFeedback.Click();
         if (drone2RTLButton != null) drone2RTLButton.gameObject.SetActive(false);
         if (warningOverlay != null) warningOverlay.gameObject.SetActive(false);
         if (emergencyText != null) emergencyText.gameObject.SetActive(false);
@@ -268,11 +273,11 @@ public class SwarmUIController : MonoBehaviour
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
-            session.EndSessionAndSubmitGrade(0f);
+            session.EndSessionAndSubmitGrade(0f, "aborted");
         }
         else
         {
-            UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
         }
     }
 }

@@ -39,6 +39,8 @@ public class DroneBorderControl : MonoBehaviour
 
     private void ResetDrone()
     {
+        VRHapticFeedback.Emergency();
+
         // In Mission 2 (Follow Mission), hitting borders or obstacle fails and restarts the entire mission
         FollowMissionManager followMission = Object.FindFirstObjectByType<FollowMissionManager>();
         if (followMission != null && followMission.State == FollowMissionManager.MissionState.Active)

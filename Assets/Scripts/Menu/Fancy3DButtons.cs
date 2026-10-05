@@ -26,6 +26,7 @@ public class Fancy3DButtons : MonoBehaviour
     public void HoverEnter()
     {
         targetScale = originalScale * hoverMultiplier;
+        VRHapticFeedback.TriggerBoth(0.12f, 0.04f);
     }
 
     public void HoverExit()
@@ -36,5 +37,6 @@ public class Fancy3DButtons : MonoBehaviour
     public void ClickDown()
     {
         targetScale = originalScale * clickMultiplier;
+        VRHapticFeedback.Click();
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -16,10 +17,18 @@ public class SessionManager : MonoBehaviour
 
     // --- JSON DATA STRUCTURES ---
     [System.Serializable]
+    private class ClientInfo
+    {
+        public string app_version = "1.4.0";
+        public string device = "Quest 3S";
+    }
+
+    [System.Serializable]
     private class SessionPayload
     {
-        public string learner_id;
         public int mission_id;
+        public ClientInfo client_info;
+        public string learner_id;
         public string user_id;
     }
 
@@ -36,7 +45,7 @@ public class SessionManager : MonoBehaviour
         if (string.IsNullOrEmpty(AuthManager.UserId))
         {
             Debug.LogError("CRITICAL: No User ID found. Did you skip the login screen?");
-            // TODO: Kick the player back to the Main Menu
+            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
             return;
         }
 
@@ -49,14 +58,15 @@ public class SessionManager : MonoBehaviour
         // 1. Pack the data matching the backend schema
         SessionPayload payload = new SessionPayload 
         { 
+            mission_id = currentMissionId,
+            client_info = new ClientInfo(),
             learner_id = AuthManager.LearnerEmail, 
-            mission_id = currentMissionId, 
             user_id = AuthManager.UserId 
         };
         string jsonData = JsonUtility.ToJson(payload);
 
-        // 2. Prepare the web request
-        string endpoint = NetworkConfig.ApiUrl + "/api/sessions";
+        // 2. Prepare the web request (POST /api/sessions)
+        string endpoint = NetworkConfig.SessionsUrl;
         using (UnityWebRequest request = new UnityWebRequest(endpoint, "POST"))
         {
             byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonData);
@@ -64,13 +74,18 @@ public class SessionManager : MonoBehaviour
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
             
-            // VERY IMPORTANT: If your API requires the token for this endpoint, add it here:
-            // request.SetRequestHeader("Authorization", "Bearer " + AuthManager.AccessToken);
+            // Authorization Bearer token required for all API endpoints
+            if (!string.IsNullOrEmpty(AuthManager.AccessToken))
+            {
+                request.SetRequestHeader("Authorization", "Bearer " + AuthManager.AccessToken);
+            }
+
+            request.timeout = 10;
 
             // 3. Send and wait
             yield return request.SendWebRequest();
 
-            // 4. Handle Failure (The doc explicitly says: "retry with backoff" if this fails)
+            // 4. Handle Failure (retry with backoff)
             if (request.result != UnityWebRequest.Result.Success)
             {
                 Debug.LogError("Failed to create session: " + request.error);
@@ -89,12 +104,11 @@ public class SessionManager : MonoBehaviour
 
                 // 6. Generate the specific formats required by the docs
                 SessionId = responseData.id;
-                RoomKey = "session_" + SessionId; // <-- This is exactly what the doc asked for!
+                RoomKey = "session_" + SessionId; // <-- Exact format for WHIP & Chat room
 
                 Debug.Log($"Session Created Successfully! Room Key: {RoomKey}");
 
                 // 7. FIRE UP THE REST OF THE GAME SYSTEMS
-                // Now that we have the key, we can safely start the heavy lifters.
                 StartSubsystems();
             }
         }
@@ -104,31 +118,38 @@ public class SessionManager : MonoBehaviour
     private class GradePayload
     {
         public bool completed;
+        public string outcome; // "completed", "failed", "aborted"
         public float score;
     }
 
-    // Call this when the mission is entirely finished!
-    public void EndSessionAndSubmitGrade(float finalScore)
+    // Call this when the mission ends (supports outcome: "completed", "failed", "aborted")
+    public void EndSessionAndSubmitGrade(float finalScore, string outcome = "completed")
     {
         if (string.IsNullOrEmpty(SessionId))
         {
             Debug.LogError("Cannot submit grade: No active session found.");
+            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
             return;
         }
 
-        Debug.Log($"Mission Complete. Submitting final score: {finalScore}");
-        StartCoroutine(SubmitGradeRoutine(finalScore));
+        Debug.Log($"Mission Ending. Outcome: {outcome}, score: {finalScore}");
+        StartCoroutine(SubmitGradeRoutine(finalScore, outcome));
     }
 
-    private IEnumerator SubmitGradeRoutine(float score)
+    private IEnumerator SubmitGradeRoutine(float score, string outcome)
     {
-        // 1. Pack the grade data
-        GradePayload payload = new GradePayload { completed = true, score = score };
+        // 1. Pack the grade data with outcome matching Section 4 of GAME_DEVELOPER_GUIDE
+        bool isCompleted = (outcome == "completed");
+        GradePayload payload = new GradePayload 
+        { 
+            completed = isCompleted, 
+            outcome = outcome, 
+            score = score 
+        };
         string jsonData = JsonUtility.ToJson(payload);
 
-        // 2. Prepare the PATCH request
-        // URL Format: http://HOST:8000/api/sessions/<session_id>
-        string endpoint = $"{NetworkConfig.ApiUrl}/api/sessions/{SessionId}";
+        // 2. Prepare the PATCH request: PATCH /api/sessions/<session_id>
+        string endpoint = $"{NetworkConfig.SessionsUrl}/{SessionId}";
         
         using (UnityWebRequest request = new UnityWebRequest(endpoint, "PATCH"))
         {
@@ -136,6 +157,13 @@ public class SessionManager : MonoBehaviour
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
+
+            if (!string.IsNullOrEmpty(AuthManager.AccessToken))
+            {
+                request.SetRequestHeader("Authorization", "Bearer " + AuthManager.AccessToken);
+            }
+
+            request.timeout = 10;
 
             // 3. Send the grade
             yield return request.SendWebRequest();
@@ -146,25 +174,47 @@ public class SessionManager : MonoBehaviour
                 Debug.LogError("Failed to submit grade: " + request.error);
                 Debug.LogError("Backend: " + request.downloadHandler.text);
                 
-                // CRITICAL REQUIREMENT FROM DOCS: 
-                // "If session end patch fails: keep pending completion record and retry until success."
-                Debug.Log("Retrying grade submission in 5 seconds...");
-                yield return new WaitForSeconds(5f);
-                StartCoroutine(SubmitGradeRoutine(score));
+                // If conflict 409, session is already closed
+                if (request.responseCode == 409)
+                {
+                    Debug.LogWarning("[SessionManager] Session already closed (409 Conflict). Proceeding to exit.");
+                }
+                else
+                {
+                    Debug.LogWarning("[SessionManager] Grade submission failed. Exiting cleanly to menu.");
+                }
             }
             else
             {
-                Debug.Log("Grade submitted successfully! Session is now officially closed.");
-                
-                // 5. Turn off the active streams
+                Debug.Log($"Session ended with outcome '{outcome}'. Grade passed back to backend.");
+            }
+
+            // 5. Clean teardown of active streams & sockets
+            try
+            {
                 FindFirstObjectByType<VideoStreamManager>()?.StopStreaming();
                 FindFirstObjectByType<TelemetryManager>()?.StopTelemetry();
-                
-                Coroutine xapiSend = xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/completed", "completed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/mission-{currentMissionId}", "Drone Mission " + currentMissionId);
-                if (xapiSend != null) yield return xapiSend;
-
-                SceneManager.LoadScene("Menu");
+                FindFirstObjectByType<ChatManager>()?.StopChat();
             }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SessionManager] Error stopping subsystems: " + ex.Message);
+            }
+            
+            // xAPI statement for mission conclusion with constant activity IRI
+            try
+            {
+                string verbId = isCompleted ? "http://adlnet.gov/expapi/verbs/completed" : "http://adlnet.gov/expapi/verbs/failed";
+                string verbDisplay = isCompleted ? "completed" : "failed";
+                string activityIri = $"{NetworkConfig.XAPI_ACTIVITY_BASE}/mission-{currentMissionId}";
+                xAPIManager.SendStatement(verbId, verbDisplay, activityIri, "Drone Mission " + currentMissionId);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SessionManager] Error sending completion xAPI: " + ex.Message);
+            }
+
+            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
         }
     }
 
@@ -172,7 +222,7 @@ public class SessionManager : MonoBehaviour
     {
         Debug.Log("Session secured. Booting up Stream, Chat, and Telemetry...");
         
-        // 1. Start the Video Stream
+        // 1. Start the Video Stream (WHIP to session_<id>)
         VideoStreamManager videoManager = FindFirstObjectByType<VideoStreamManager>();
         if (videoManager != null)
         {
@@ -183,6 +233,7 @@ public class SessionManager : MonoBehaviour
             Debug.LogWarning("No VideoStreamManager found in the scene!");
         }
         
+        // 2. Start Chat (Socket.IO joining session_<id>)
         ChatManager chatManager = FindFirstObjectByType<ChatManager>();
         if (chatManager != null)
         {
@@ -193,10 +244,11 @@ public class SessionManager : MonoBehaviour
             Debug.LogWarning("No ChatManager found in the scene!");
         }
 
-        // Send the Initialized xAPI statement
-        xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/initialized", "initialized", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/mission-{currentMissionId}", "Drone Mission " + currentMissionId);
+        // 3. Send the 'launched' xAPI statement with constant activity IRI
+        string activityIri = $"{NetworkConfig.XAPI_ACTIVITY_BASE}/mission-{currentMissionId}";
+        xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/launched", "launched", activityIri, "Drone Mission " + currentMissionId);
         
-        // Start Telemetry
+        // 4. Start Telemetry WebSocket
         TelemetryManager telemetry = FindFirstObjectByType<TelemetryManager>();
         if (telemetry != null)
         {

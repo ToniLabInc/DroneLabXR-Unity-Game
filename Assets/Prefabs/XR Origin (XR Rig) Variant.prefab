@@ -85,7 +85,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VRDroneFPV
   droneTransform: {fileID: 0}
   heightOffset: 0.3
-  yawSmoothSpeed: 0
+  yawSmoothSpeed: 10
 --- !u!114 &1111111111111111111
 MonoBehaviour:
   m_ObjectHideFlags: 0

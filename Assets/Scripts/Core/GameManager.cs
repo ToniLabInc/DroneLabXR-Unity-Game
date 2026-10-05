@@ -51,6 +51,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Resets the mission start time to the current moment when the user confirms ready.
+    /// Ensures zero time penalty is accrued while reading the mission briefing card.
+    /// </summary>
+    public void StartMissionTimer()
+    {
+        missionStartTime = Time.time;
+        Debug.Log($"[GameManager] Mission timer started fresh at {missionStartTime:F2}s");
+    }
+
     public void ShowInstruction(string message)
     {
         if (instructionText != null) instructionText.text = message;
@@ -84,6 +94,8 @@ public class GameManager : MonoBehaviour
         float finalGrade = CalculateGrade();
         float timeTaken = Time.time - missionStartTime;
 
+        VRHapticFeedback.Success();
+
         ShowInstruction($"Mission Complete!\nTime: {timeTaken.ToString("F1")}s\nGrade: {finalGrade.ToString("F1")}%\nUploading...");
 
         // Send it to the Session Manager using your modern Find command!
@@ -91,11 +103,11 @@ public class GameManager : MonoBehaviour
         
         if (session != null)
         {
-            session.EndSessionAndSubmitGrade(finalGrade);
+            session.EndSessionAndSubmitGrade(finalGrade, "completed");
         }
         else
         {
-            SceneManager.LoadScene(mainMenuSceneName);
+            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
         }
     }
     private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedVRDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
@@ -173,6 +185,7 @@ public class GameManager : MonoBehaviour
 
     public void ExitMission()
     {
+        VRHapticFeedback.Click();
         Debug.Log("B Button Pressed! Aborting Mission 1...");
         Time.timeScale = 1f; 
         ShowInstruction("Aborting Mission...\nSaving current progress...");
@@ -180,7 +193,7 @@ public class GameManager : MonoBehaviour
         if (string.IsNullOrEmpty(AuthManager.UserId))
         {
             Debug.LogError("CRITICAL: No User ID found. Did you skip the login screen?");
-            SceneManager.LoadScene(mainMenuSceneName);
+            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
             return;
         }
         
@@ -188,7 +201,7 @@ public class GameManager : MonoBehaviour
         float finalGrade = CalculateGrade();
         
         SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
-        else SceneManager.LoadScene(mainMenuSceneName);
+        if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "aborted");
+        else VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
     }
 }

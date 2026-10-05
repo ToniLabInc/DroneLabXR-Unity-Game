@@ -6,30 +6,28 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.XR;
 
 public class TelemetryManager : MonoBehaviour
 {
-    [Header("Stress Testing")]
-    [Tooltip("How often in seconds to send telemetry to the backend")]
-    public float sendInterval = 1.5f;
-    
-    [Tooltip("Injects a massive fake LiDAR payload into the JSON to stress test the network slicing")]
-    public bool simulateHeavySensors = false;
+    [Header("Telemetry Settings")]
+    [Tooltip("How often in seconds to send telemetry frames to the backend (Section 5.1: about 1 per second)")]
+    public float sendInterval = 1.0f;
 
     private ClientWebSocket webSocket = null;
+    private CancellationTokenSource cts = null;
     private bool isStreaming = false;
     private Transform mainDroneTransform;
     private ITelemetryProvider missionTelemetryProvider;
 
-    private Ping networkPing;
-    private float currentRtt = 20f;
-    private float currentJitter = 2f;
-    private float lastRtt = 20f;
+    // Real frame rate measurement (Section 5.1: count frames / elapsed time)
+    private int framesRenderedSinceLastSend = 0;
+    private float lastSendTime = 0f;
 
     private void Start()
     {
-        // Try to find the drone and mission provider in the scene
+        lastSendTime = Time.realtimeSinceStartup;
+
+        // Find the player drone in the scene
         GameObject drone = GameObject.FindGameObjectWithTag("Player");
         if (drone != null) mainDroneTransform = drone.transform;
 
@@ -45,6 +43,12 @@ public class TelemetryManager : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        // Count actual frames rendered for honest frame_rate calculation
+        framesRenderedSinceLastSend++;
+    }
+
     public void StartTelemetry()
     {
         if (string.IsNullOrEmpty(SessionManager.SessionId))
@@ -54,12 +58,18 @@ public class TelemetryManager : MonoBehaviour
         }
 
         isStreaming = true;
+        cts = new CancellationTokenSource();
         StartCoroutine(ConnectAndStream());
     }
 
     public void StopTelemetry()
     {
         isStreaming = false;
+        if (cts != null)
+        {
+            cts.Cancel();
+        }
+
         if (webSocket != null && webSocket.State == WebSocketState.Open)
         {
             _ = webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Session Ended", CancellationToken.None);
@@ -69,28 +79,33 @@ public class TelemetryManager : MonoBehaviour
     private IEnumerator ConnectAndStream()
     {
         webSocket = new ClientWebSocket();
-        string url = $"{NetworkConfig.TelemetryWsUrl}?session_id={SessionManager.SessionId}";
+        
+        // Section 5: ws://<DOMAIN_IP>:18000/ws/telemetry?session_id=<id>&token=<access_token>
+        string token = AuthManager.AccessToken ?? "";
+        string url = NetworkConfig.GetTelemetryWsUrl(SessionManager.SessionId, token);
         
         Uri serverUri = new Uri(url);
-        
-        Task connectTask = webSocket.ConnectAsync(serverUri, CancellationToken.None);
+        Task connectTask = webSocket.ConnectAsync(serverUri, cts.Token);
         
         while (!connectTask.IsCompleted)
         {
             yield return null;
         }
 
-        if (connectTask.IsFaulted)
+        if (connectTask.IsFaulted || webSocket.State != WebSocketState.Open)
         {
             Debug.LogError($"[Telemetry] WebSocket Connection Failed: {connectTask.Exception}");
             isStreaming = false;
             yield break;
         }
 
-        Debug.Log("[Telemetry] WebSocket Connected Successfully.");
-        networkPing = new Ping(NetworkConfig.HOST);
+        Debug.Log("[Telemetry] WebSocket Connected Successfully to: " + url);
 
-        // Streaming loop
+        // Section 5.2: Answer every server ping immediately with a pong on a background thread
+        // DO NOT route through Unity main thread to ensure sub-millisecond RTT response for KPI1
+        _ = Task.Run(() => ReceiveLoop(webSocket, cts.Token));
+
+        // Telemetry frame streaming loop (~1 frame per second per Section 5.1)
         WaitForSeconds waitInterval = new WaitForSeconds(sendInterval);
         while (isStreaming && webSocket.State == WebSocketState.Open)
         {
@@ -99,13 +114,94 @@ public class TelemetryManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Background WebSocket receiver loop. Listens for server pings and immediately sends pongs (KPI1).
+    /// </summary>
+    private async Task ReceiveLoop(ClientWebSocket ws, CancellationToken ct)
+    {
+        byte[] buffer = new byte[4096];
+        StringBuilder messageBuffer = new StringBuilder();
+
+        while (!ct.IsCancellationRequested && ws.State == WebSocketState.Open)
+        {
+            try
+            {
+                WebSocketReceiveResult result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    Debug.Log("[Telemetry] Server closed WebSocket connection.");
+                    break;
+                }
+
+                if (result.MessageType == WebSocketMessageType.Text)
+                {
+                    messageBuffer.Append(Encoding.UTF8.GetString(buffer, 0, result.Count));
+                    if (result.EndOfMessage)
+                    {
+                        string fullMessage = messageBuffer.ToString();
+                        messageBuffer.Clear();
+
+                        HandleServerMessage(ws, fullMessage, ct);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                if (!ct.IsCancellationRequested)
+                {
+                    Debug.LogWarning($"[Telemetry] WebSocket Receive error: {ex.Message}");
+                }
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Handles server incoming messages (Section 5.2: {"type":"ping","seq":17,"server_time":"..."})
+    /// </summary>
+    private void HandleServerMessage(ClientWebSocket ws, string messageText, CancellationToken ct)
+    {
+        if (messageText.Contains("\"ping\""))
+        {
+            int seq = ExtractSeqNumber(messageText);
+            if (seq >= 0 && ws.State == WebSocketState.Open)
+            {
+                // Reply immediately on the background thread: {"type": "pong", "seq": seq}
+                string pongJson = $"{{\"type\":\"pong\",\"seq\":{seq}}}";
+                byte[] pongBytes = Encoding.UTF8.GetBytes(pongJson);
+                _ = ws.SendAsync(new ArraySegment<byte>(pongBytes), WebSocketMessageType.Text, true, ct);
+            }
+        }
+    }
+
+    private int ExtractSeqNumber(string json)
+    {
+        int seqKeyIdx = json.IndexOf("\"seq\"");
+        if (seqKeyIdx < 0) return -1;
+        int colonIdx = json.IndexOf(':', seqKeyIdx);
+        if (colonIdx < 0) return -1;
+        int start = colonIdx + 1;
+        while (start < json.Length && char.IsWhiteSpace(json[start])) start++;
+        int end = start;
+        while (end < json.Length && (char.IsDigit(json[end]) || json[end] == '-')) end++;
+        if (end > start && int.TryParse(json.Substring(start, end - start), out int seq))
+        {
+            return seq;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Sends 1 telemetry frame per second matching Section 5.1 specification.
+    /// </summary>
     private void SendTelemetryFrame()
     {
-        // Gather core stats
-        float posX = 0, posY = 0, posZ = 0;
-        float rotX = 0, rotY = 0, rotZ = 0, rotW = 1;
-        float battery = 100f - (Time.timeSinceLevelLoad * 0.1f); // Mock battery drain
-        if (battery < 0) battery = 0;
+        float posX = 0f, posY = 0f, posZ = 0f;
+        float rotX = 0f, rotY = 0f, rotZ = 0f, rotW = 1f;
 
         if (mainDroneTransform != null)
         {
@@ -118,54 +214,23 @@ public class TelemetryManager : MonoBehaviour
             rotW = mainDroneTransform.rotation.w;
         }
 
-        float frameRate = 1.0f / Time.smoothDeltaTime;
+        // Section 5.1: Real frame_rate = actual frames rendered / elapsed time
+        float now = Time.realtimeSinceStartup;
+        float elapsed = now - lastSendTime;
+        float realFps = (elapsed > 0.001f) ? (framesRenderedSinceLastSend / elapsed) : (1.0f / Time.smoothDeltaTime);
+        framesRenderedSinceLastSend = 0;
+        lastSendTime = now;
 
-        // Gather REAL Network Slice KPIs
-        if (networkPing != null && networkPing.isDone)
-        {
-            if (networkPing.time >= 0)
-            {
-                currentRtt = networkPing.time;
-                currentJitter = Mathf.Abs(currentRtt - lastRtt);
-                lastRtt = currentRtt;
-            }
-            // Fire off the next ping request
-            networkPing = new Ping(NetworkConfig.HOST);
-        }
+        // Real headset battery percentage (0-100)
+        float battery = SystemInfo.batteryLevel >= 0 ? Mathf.Round(SystemInfo.batteryLevel * 100f) : 100f;
 
-        // True MTP (Motion to Photon) is complex without native hardware hooks, 
-        // but render latency is strictly tied to frame delta + hardware display scanout (usually ~11ms on XR displays)
-        float mtp = (Time.unscaledDeltaTime * 1000f) + 11.0f; 
+        // ISO 8601 UTC timestamp
+        string clientTs = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
 
-        // Get Physical Hardware Batteries
-        float headsetBattery = SystemInfo.batteryLevel >= 0 ? SystemInfo.batteryLevel * 100f : -1f;
-        float leftControllerBattery = -1f;
-        float rightControllerBattery = -1f;
-
-        var leftHandDevices = new System.Collections.Generic.List<InputDevice>();
-        InputDevices.GetDevicesAtXRNode(XRNode.LeftHand, leftHandDevices);
-        if (leftHandDevices.Count > 0 && leftHandDevices[0].TryGetFeatureValue(CommonUsages.batteryLevel, out float leftBat))
-        {
-            leftControllerBattery = leftBat * 100f;
-        }
-
-        var rightHandDevices = new System.Collections.Generic.List<InputDevice>();
-        InputDevices.GetDevicesAtXRNode(XRNode.RightHand, rightHandDevices);
-        if (rightHandDevices.Count > 0 && rightHandDevices[0].TryGetFeatureValue(CommonUsages.batteryLevel, out float rightBat))
-        {
-            rightControllerBattery = rightBat * 100f;
-        }
-
-        // Build event_data JSON manually to handle dictionary merging without external JSON libs
+        // Build game-specific event_data
         StringBuilder eventDataBuilder = new StringBuilder();
-        eventDataBuilder.Append($"\"rtt\": {currentRtt.ToString(System.Globalization.CultureInfo.InvariantCulture)}, ");
-        eventDataBuilder.Append($"\"jitter\": {currentJitter.ToString(System.Globalization.CultureInfo.InvariantCulture)}, ");
-        eventDataBuilder.Append($"\"mtp\": {mtp.ToString(System.Globalization.CultureInfo.InvariantCulture)}, ");
-        eventDataBuilder.Append($"\"headset_battery\": {headsetBattery.ToString(System.Globalization.CultureInfo.InvariantCulture)}, ");
-        eventDataBuilder.Append($"\"left_controller_battery\": {leftControllerBattery.ToString(System.Globalization.CultureInfo.InvariantCulture)}, ");
-        eventDataBuilder.Append($"\"right_controller_battery\": {rightControllerBattery.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        bool hasData = false;
 
-        // Merge mission specific data if available
         if (missionTelemetryProvider != null)
         {
             Dictionary<string, object> customData = missionTelemetryProvider.GetTelemetryData();
@@ -173,36 +238,21 @@ public class TelemetryManager : MonoBehaviour
             {
                 foreach (var kvp in customData)
                 {
-                    eventDataBuilder.Append($", \"{kvp.Key}\": \"{kvp.Value}\"");
+                    if (hasData) eventDataBuilder.Append(", ");
+                    eventDataBuilder.Append($"\"{kvp.Key}\": \"{kvp.Value}\"");
+                    hasData = true;
                 }
             }
         }
 
-        if (simulateHeavySensors)
-        {
-            // Inject an artificial 10,000 character string (approx 10KB payload) to simulate heavy point-cloud data
-            string heavyData = new string('A', 10000);
-            eventDataBuilder.Append($", \"lidar_point_cloud\": \"{heavyData}\"");
-        }
-
-        // Build the final payload matching the doc spec
-        string payload = $@"{{
-            ""session_id"": ""{SessionManager.SessionId}"",
-            ""pos_x"": {posX.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""pos_y"": {posY.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""pos_z"": {posZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""rot_x"": {rotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""rot_y"": {rotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""rot_z"": {rotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""rot_w"": {rotW.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""frame_rate"": {frameRate.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""battery_level"": {battery.ToString(System.Globalization.CultureInfo.InvariantCulture)},
-            ""event_type"": ""status"",
-            ""event_data"": {{ {eventDataBuilder.ToString()} }}
-        }}";
+        // Section 5.1 JSON structure
+        string payload = $"{{\"session_id\":\"{SessionManager.SessionId}\",\"client_ts\":\"{clientTs}\",\"pos_x\":{posX.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)},\"pos_y\":{posY.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)},\"pos_z\":{posZ.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)},\"rot_x\":{rotX.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)},\"rot_y\":{rotY.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)},\"rot_z\":{rotZ.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)},\"rot_w\":{rotW.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)},\"frame_rate\":{realFps.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)},\"battery_level\":{battery.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)},\"event_type\":\"status\",\"event_data\":{{{eventDataBuilder.ToString()}}}}}";
 
         byte[] bytes = Encoding.UTF8.GetBytes(payload);
-        _ = webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+        if (webSocket != null && webSocket.State == WebSocketState.Open)
+        {
+            _ = webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+        }
     }
 
     private void OnDestroy()

@@ -189,8 +189,9 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
 
         emergencyTriggered = true;
         Debug.LogWarning($"[SwarmManager] EMERGENCY: Drone {emergencyDroneIndex + 1} Battery Critical!");
+        VRHapticFeedback.Emergency();
         
-        xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/experienced", "experienced", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Triggered");
+        xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/experienced", "experienced", $"{NetworkConfig.XAPI_ACTIVITY_BASE}/emergency", "Swarm Emergency Triggered");
 
         if (OnEmergencyStarted != null) OnEmergencyStarted.Invoke(emergencyDroneIndex);
 
@@ -205,7 +206,8 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
         if (!emergencyResolved && !missionComplete)
         {
             Debug.LogError("[SwarmManager] Emergency ignored! Drone 2 crashes.");
-            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Ignored");
+            VRHapticFeedback.Emergency();
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"{NetworkConfig.XAPI_ACTIVITY_BASE}/emergency", "Swarm Emergency Ignored");
             
             penaltyPoints += 35f; // User requested 35% penalty
 
@@ -224,7 +226,7 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
             }
 
             if (OnMissionFailed != null) OnMissionFailed.Invoke();
-            StartCoroutine(EndMissionWithDelay(Mathf.Clamp(100f - penaltyPoints, 0f, 100f)));
+            StartCoroutine(EndMissionWithDelay(Mathf.Clamp(100f - penaltyPoints, 0f, 100f), "failed"));
         }
     }
 
@@ -233,6 +235,7 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
         if (emergencyTriggered && !emergencyResolved && droneIndex == emergencyDroneIndex)
         {
             emergencyResolved = true;
+            VRHapticFeedback.Success();
             
             // Calculate time penalty based on reaction time (max 15% penalty if they take the full 10s)
             float timePenalty = (actualReactionTime / emergencyReactionTime) * 15f;
@@ -240,7 +243,7 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
             
             Debug.Log($"[SwarmManager] Drone {droneIndex + 1} DETACHED for Emergency RTL. Reaction: {actualReactionTime:F1}s, Time Penalty: {timePenalty:F1}");
             
-            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/emergency", "Swarm Emergency Resolved");
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"{NetworkConfig.XAPI_ACTIVITY_BASE}/emergency", "Swarm Emergency Resolved");
             
             // Remove from active swarm pool so others don't wait for it
             activeDrones.Remove(droneIndex);
@@ -288,17 +291,18 @@ public class SwarmManager : MonoBehaviour, ITelemetryProvider
 
             SessionManager session = FindFirstObjectByType<SessionManager>();
             
+            VRHapticFeedback.Success();
             if (OnMissionSuccess != null) OnMissionSuccess.Invoke();
-            StartCoroutine(EndMissionWithDelay(finalScore));
+            StartCoroutine(EndMissionWithDelay(finalScore, "completed"));
         }
     }
 
-    private IEnumerator EndMissionWithDelay(float score)
+    private IEnumerator EndMissionWithDelay(float score, string outcome = "completed")
     {
         yield return new WaitForSeconds(5f);
         SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(score);
-        else UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        if (session != null) session.EndSessionAndSubmitGrade(score, outcome);
+        else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
     }
 
     public Dictionary<string, object> GetTelemetryData()

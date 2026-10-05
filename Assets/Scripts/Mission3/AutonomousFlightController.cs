@@ -124,7 +124,8 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
                 pathLine.SetPosition(flightPath.Count - 1, newWaypoint.position);
             }
             
-            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/waypoint", "Added Waypoint");
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/interacted", "interacted", $"{NetworkConfig.XAPI_ACTIVITY_BASE}/waypoint", "Added Waypoint");
+            VRHapticFeedback.Click();
         }
     }
 
@@ -137,6 +138,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             isFlying = true;
             isReturningToLaunch = false; // Normal flight out
             missionStartTime = Time.time;
+            VRHapticFeedback.Click();
             Debug.Log("Taking off! Executing flight plan...");
             if (flightCoroutine != null) StopCoroutine(flightCoroutine);
             flightCoroutine = StartCoroutine(FollowPathRoutine());
@@ -200,6 +202,8 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
                 yield return new WaitForFixedUpdate();
             }
 
+            VRHapticFeedback.Click();
+
             if (scanTimePerWaypoint > 0f)
             {
                 Debug.Log($"Scanning Waypoint {currentWaypointIndex + 1}...");
@@ -214,6 +218,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             if (isReturningToLaunch)
             {
                 Debug.Log("Swarm Drone RTL Complete! Landing safely.");
+                VRHapticFeedback.Success();
                 isFlying = false;
                 if (rb != null) rb.useGravity = true;
                 if (OnFlightComplete != null) OnFlightComplete.Invoke(this);
@@ -221,6 +226,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             else
             {
                 Debug.Log("Swarm Drone reached sector! Hovering in place.");
+                VRHapticFeedback.Click();
                 // We do NOT restore gravity or trigger OnFlightComplete here.
                 // We want the drone to just sit and hover until RTL is called.
             }
@@ -228,6 +234,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         }
 
         Debug.Log("Flight Plan Complete! Landing...");
+        VRHapticFeedback.Success();
         isFlying = false;
         
         if (rb != null) rb.useGravity = true;
@@ -241,7 +248,8 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             Debug.Log($"Mission Complete! Final Grade: {finalGrade}%");
 
             SessionManager session = FindFirstObjectByType<SessionManager>();
-            if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
+            if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "completed");
+            else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
         }
     }
 
@@ -309,7 +317,8 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         if (isFlying)
         {
             Debug.LogWarning($"Drone crashed into {collision.gameObject.name}! Resetting mission.");
-            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"http://{NetworkConfig.HOST}/activities/drone-serious-game/collision", "Drone Collision");
+            VRHapticFeedback.Emergency();
+            xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/failed", "failed", $"{NetworkConfig.XAPI_ACTIVITY_BASE}/collision", "Drone Collision");
             ResetMission();
         }
     }
@@ -323,13 +332,14 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             
             float finalGrade = CalculateGrade();
             SessionManager session = FindFirstObjectByType<SessionManager>();
-            if (session != null) session.EndSessionAndSubmitGrade(finalGrade);
+            if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "completed");
         }
     }
 
     public void ExecuteRTL()
     {
         Debug.Log("Executing Return To Launch (RTL)...");
+        VRHapticFeedback.Warning();
         if (flightCoroutine != null) StopCoroutine(flightCoroutine);
 
         if (manualController != null) manualController.enabled = false;
@@ -359,6 +369,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
 
     public void ResetMission()
     {
+        VRHapticFeedback.Click();
         if (flightCoroutine != null)
         {
             StopCoroutine(flightCoroutine);

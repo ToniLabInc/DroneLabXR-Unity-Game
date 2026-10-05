@@ -45,6 +45,26 @@ public class DroneController : MonoBehaviour
     private float currentYaw, targetYaw, yawVelocity;
     
     [HideInInspector] public float currentYRotation; 
+
+    // Public telemetry and audio accessors
+    public float ThrottleInput => throttleInput;
+    public float PitchInput => pitchInput;
+    public float RollInput => rollInput;
+    public float YawInput => yawInput;
+    public float CurrentThrust => currentThrust;
+    public float TargetThrust => targetThrust;
+    public float MaxThrust => maxThrust;
+    public float HoverThrust => hoverThrust;
+    public float NormalizedThrust => Mathf.Clamp01(currentThrust / Mathf.Max(maxThrust, 0.001f));
+    public float MotorLoadRatio
+    {
+        get
+        {
+            float thrustRatio = Mathf.Clamp01(currentThrust / Mathf.Max(maxThrust, 0.001f));
+            float stickRatio = Mathf.Clamp01((throttleInput + 1f) * 0.5f);
+            return Mathf.Max(thrustRatio, stickRatio);
+        }
+    } 
     
     private void Awake()
     {
@@ -152,12 +172,65 @@ public class DroneController : MonoBehaviour
         }
     }
 
+    [Header("Flight Arming / Staging")]
+    [Tooltip("If false, flight controls are locked and the drone remains disarmed/stationary.")]
+    public bool isFlightEnabled = true;
+
+    public void SetFlightEnabled(bool enabled)
+    {
+        isFlightEnabled = enabled;
+        if (!enabled)
+        {
+            throttleInput = 0f;
+            pitchInput = 0f;
+            rollInput = 0f;
+            yawInput = 0f;
+            targetThrust = hoverThrust;
+            currentThrust = hoverThrust;
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+        }
+    }
+
+    private UnityEngine.XR.InputDevice _xrLeftDevice;
+    private UnityEngine.XR.InputDevice _xrRightDevice;
+    private float _nextXRDeviceCheckTime = 0f;
+
+    private void RefreshXRDevicesIfNeeded()
+    {
+        if (Time.unscaledTime >= _nextXRDeviceCheckTime && (!_xrLeftDevice.isValid || !_xrRightDevice.isValid))
+        {
+            _nextXRDeviceCheckTime = Time.unscaledTime + 2.0f;
+            var leftList = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Left | UnityEngine.XR.InputDeviceCharacteristics.Controller, leftList);
+            if (leftList.Count > 0) _xrLeftDevice = leftList[0];
+
+            var rightList = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, rightList);
+            if (rightList.Count > 0) _xrRightDevice = rightList[0];
+        }
+    }
+
     private void ProcessInput()
     {
+        if (!isFlightEnabled)
+        {
+            throttleInput = 0f;
+            pitchInput = 0f;
+            rollInput = 0f;
+            yawInput = 0f;
+            return;
+        }
+
         Vector2 leftStick = Vector2.zero;
         Vector2 rightStick = Vector2.zero;
 
-        // 1. Read from Gamepad if active, otherwise read from VR Actions
+        // 1. Read from Gamepad if active
         if (useGamepad && Gamepad.current != null)
         {
             leftStick = Gamepad.current.leftStick.ReadValue();
@@ -165,8 +238,48 @@ public class DroneController : MonoBehaviour
         }
         else
         {
-            leftStick = leftThumbstick != null ? leftThumbstick.action.ReadValue<Vector2>() : Vector2.zero;
-            rightStick = rightThumbstick != null ? rightThumbstick.action.ReadValue<Vector2>() : Vector2.zero;
+            // 2. Read from VR InputActionReferences if assigned
+            if (leftThumbstick != null && leftThumbstick.action != null)
+            {
+                if (!leftThumbstick.action.enabled) leftThumbstick.action.Enable();
+                leftStick = leftThumbstick.action.ReadValue<Vector2>();
+            }
+            if (rightThumbstick != null && rightThumbstick.action != null)
+            {
+                if (!rightThumbstick.action.enabled) rightThumbstick.action.Enable();
+                rightStick = rightThumbstick.action.ReadValue<Vector2>();
+            }
+
+            // 3. Fallback: Direct VR Controller Thumbstick (primary2DAxis)
+            if (leftStick == Vector2.zero || rightStick == Vector2.zero)
+            {
+                RefreshXRDevicesIfNeeded();
+                if (leftStick == Vector2.zero && _xrLeftDevice.isValid)
+                {
+                    _xrLeftDevice.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out leftStick);
+                }
+                if (rightStick == Vector2.zero && _xrRightDevice.isValid)
+                {
+                    _xrRightDevice.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out rightStick);
+                }
+            }
+        }
+
+        // 4. Keyboard Fallback (WASD + Arrows)
+        if (Keyboard.current != null)
+        {
+            if (leftStick == Vector2.zero)
+            {
+                float kbThrottle = (Keyboard.current.wKey.isPressed ? 1f : 0f) - (Keyboard.current.sKey.isPressed ? 1f : 0f);
+                float kbYaw = (Keyboard.current.dKey.isPressed ? 1f : 0f) - (Keyboard.current.aKey.isPressed ? 1f : 0f);
+                if (kbThrottle != 0f || kbYaw != 0f) leftStick = new Vector2(kbYaw, kbThrottle);
+            }
+            if (rightStick == Vector2.zero)
+            {
+                float kbPitch = (Keyboard.current.upArrowKey.isPressed ? 1f : 0f) - (Keyboard.current.downArrowKey.isPressed ? 1f : 0f);
+                float kbRoll = (Keyboard.current.rightArrowKey.isPressed ? 1f : 0f) - (Keyboard.current.leftArrowKey.isPressed ? 1f : 0f);
+                if (kbPitch != 0f || kbRoll != 0f) rightStick = new Vector2(kbRoll, kbPitch);
+            }
         }
 
         // 2. Split the Vector2 into our 4 drone inputs
@@ -242,5 +355,15 @@ public class DroneController : MonoBehaviour
     {
         Quaternion targetRotation = Quaternion.Euler(currentPitchTilt, currentYaw, currentRollTilt);
         rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRotation, Time.fixedDeltaTime * 20f));
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        float impactForce = collision.relativeVelocity.magnitude;
+        float hapticStrength = Mathf.Clamp01(impactForce / 6f);
+        if (hapticStrength > 0.08f)
+        {
+            VRHapticFeedback.TriggerBoth(hapticStrength, 0.10f);
+        }
     }
 }

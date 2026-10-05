@@ -57,6 +57,10 @@ public class FollowMissionManager : MonoBehaviour
     [Tooltip("Type the EXACT name of your Main Menu scene here")]
     public string mainMenuSceneName = "Menu";
     
+    [Header("Mission Launch Delay / Loading Screen")]
+    [Tooltip("If true, displays a VR holographic briefing and 3-2-1 countdown before enemy drone and flight controls engage.")]
+    public bool useLoadingCountdown = true;
+
     [Header("Grading Settings")]
     [Tooltip("The guaranteed grade just for finishing the mission")]
     public float baseGrade = 80f;
@@ -126,11 +130,40 @@ public class FollowMissionManager : MonoBehaviour
         _playerStartPos = playerSpawnPoint != null ? playerSpawnPoint.position : playerDrone.position;
         _playerStartRot = playerSpawnPoint != null ? playerSpawnPoint.rotation : playerDrone.rotation;
 
-        StartMission();
+        if (useLoadingCountdown)
+        {
+            if (enemyDroneWaypoint != null) enemyDroneWaypoint.SetPaused(true);
+
+            Mission2LoadingScreen loadingScreen = FindFirstObjectByType<Mission2LoadingScreen>();
+            if (loadingScreen == null)
+            {
+                loadingScreen = gameObject.AddComponent<Mission2LoadingScreen>();
+                loadingScreen.missionManager = this;
+                loadingScreen.enemyDrone = enemyDroneWaypoint;
+                if (playerDrone != null) loadingScreen.playerDrone = playerDrone.GetComponent<DroneController>();
+            }
+        }
+        else
+        {
+            StartMission();
+        }
     }
 
-    private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedVRDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+    private UnityEngine.XR.InputDevice _cachedRightController;
+    private float _nextDeviceCheckTime = 0f;
     private bool _isVRBButtonPressed = false;
+
+    private void CheckRightController()
+    {
+        if (!_cachedRightController.isValid && Time.unscaledTime >= _nextDeviceCheckTime)
+        {
+            _nextDeviceCheckTime = Time.unscaledTime + 2.0f;
+            var list = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, list);
+            if (list.Count > 0) _cachedRightController = list[0];
+        }
+    }
 
     private void Update()
     {
@@ -156,14 +189,10 @@ public class FollowMissionManager : MonoBehaviour
         }
 
         // VR Right Controller Secondary Button ('B')
-        cachedVRDevices.Clear();
-        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
-            UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, 
-            cachedVRDevices);
-
-        if (cachedVRDevices.Count > 0)
+        CheckRightController();
+        if (_cachedRightController.isValid && _cachedRightController.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed))
         {
-            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            if (isPressed)
             {
                 if (!_isVRBButtonPressed)
                 {
@@ -205,6 +234,7 @@ public class FollowMissionManager : MonoBehaviour
         _playerWasInRange = true;
         
         _missionStartTime = Time.time;
+        VRHapticFeedback.Click();
 
         Debug.Log("[FollowMissionManager] Mission started: follow the enemy drone!");
     }
@@ -219,6 +249,7 @@ public class FollowMissionManager : MonoBehaviour
             {
                 _playerWasInRange = false;
                 Debug.LogWarning("[FollowMissionManager] Player left follow range!");
+                VRHapticFeedback.Warning();
             }
 
             if (_outOfRangeTimer >= outOfRangeGracePeriod)
@@ -231,6 +262,7 @@ public class FollowMissionManager : MonoBehaviour
                 _playerWasInRange = true;
                 _outOfRangeTimer  = 0f;
                 Debug.Log("[FollowMissionManager] Player back in range.");
+                VRHapticFeedback.Click();
             }
         }
     }
@@ -291,14 +323,15 @@ public class FollowMissionManager : MonoBehaviour
         }
 
         // 4. Send to DLXR Backend
+        VRHapticFeedback.Success();
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
-            session.EndSessionAndSubmitGrade(finalGrade); 
+            session.EndSessionAndSubmitGrade(finalGrade, "completed"); 
         }
         else
         {
-            SceneManager.LoadScene(mainMenuSceneName);
+            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
         }
     }
 
@@ -310,6 +343,7 @@ public class FollowMissionManager : MonoBehaviour
         if (State != MissionState.Active) return;
 
         State = MissionState.Failed;
+        VRHapticFeedback.Emergency();
         Debug.LogWarning($"[FollowMissionManager] Mission FAILED — Reason: {reason}");
 
         if (statusText != null)
@@ -329,7 +363,7 @@ public class FollowMissionManager : MonoBehaviour
         yield return new WaitForSeconds(restartDelay);
 
         // Always reload the entire scene to cleanly restart the entire mission (drone, enemy, HUD, triggers)
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
     }
 
     private void ResetInPlace()
@@ -405,6 +439,7 @@ public class FollowMissionManager : MonoBehaviour
 
     public void ExitMission()
     {
+        VRHapticFeedback.Click();
         Debug.Log("B Button Pressed! Aborting Mission 2...");
         Time.timeScale = 1f; 
 
@@ -418,13 +453,12 @@ public class FollowMissionManager : MonoBehaviour
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
-            // They quit early, so they get a 0% for this attempt.
-            session.EndSessionAndSubmitGrade(0f); 
+            // Submit abort in background
+            session.EndSessionAndSubmitGrade(0f, "aborted"); 
         }
-        else
-        {
-            SceneManager.LoadScene(mainMenuSceneName);
-        }
+
+        // Always guarantee smooth fade out and immediate transition to menu
+        VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
     }
     
     // ─────────────────────────────────────────────

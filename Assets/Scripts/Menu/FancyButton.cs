@@ -51,6 +51,7 @@ public class FancyButton : MonoBehaviour,
     {
         targetScale = originalScale * hoverScale;
         PlaySound(hoverSound);
+        VRHapticFeedback.TriggerBoth(0.1f, 0.04f);
     }
     
     public void OnPointerExit(PointerEventData eventData) => targetScale = originalScale;
@@ -59,6 +60,7 @@ public class FancyButton : MonoBehaviour,
     {
         targetScale = originalScale * clickScale;
         PlaySound(clickSound);
+        VRHapticFeedback.Click();
     }
     
     public void OnPointerUp(PointerEventData eventData) => targetScale = originalScale * hoverScale;
@@ -71,6 +73,7 @@ public class FancyButton : MonoBehaviour,
     {
         targetScale = originalScale * hoverScale;
         PlaySound(hoverSound);
+        VRHapticFeedback.TriggerBoth(0.1f, 0.04f);
     }
     
     public void OnDeselect(BaseEventData eventData) => targetScale = originalScale;
@@ -78,6 +81,7 @@ public class FancyButton : MonoBehaviour,
     public void OnSubmit(BaseEventData eventData)
     {
         PlaySound(clickSound);
+        VRHapticFeedback.Click();
         StartCoroutine(ControllerClickPunch());
     }
 

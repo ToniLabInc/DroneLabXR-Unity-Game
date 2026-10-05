@@ -1,0 +1,624 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
+using UnityEngine.XR;
+
+/// <summary>
+/// Universal VR Holographic Mission Briefing & Ready System.
+/// 
+/// Solves user orientation and placement across all missions:
+/// 1. Accurately locates the true VR headset camera (inside XR Origin with TrackedPoseDriver),
+///    ignoring all stream, dash, minimap, or orphaned desktop cameras.
+/// 2. Places the holographic briefing card directly at eye level (1.30m in front of VR gaze).
+/// 3. Features intelligent "Lazy Follow": gently floats in front of the player if they turn their head
+///    so the card is NEVER behind, to the side, or out of reach.
+/// 4. Presents clear objectives, flight/laser controls, and scoring tips.
+/// 5. Waits until the user confirms they are READY (VR Trigger pull, Button 'A', Gamepad, Space/Enter, or Click).
+/// 6. Safely disarms flight controls and halts timers while reading so no time penalty is accrued.
+/// </summary>
+public class VRMissionBriefing : MonoBehaviour
+{
+    public enum MissionId
+    {
+        AutoDetect,
+        Mission1,
+        Mission2,
+        Mission3,
+        Mission4,
+        Mission5,
+        Custom
+    }
+
+    [System.Serializable]
+    public class BriefingContent
+    {
+        public string missionBadge = "MISSION 01";
+        public string missionTitle = "FLIGHT FOUNDATIONS";
+        public string category = "BASIC FLIGHT & RING COURSE";
+        [TextArea(3, 5)]
+        public string objectives = "• Take off and stabilize your drone in the hover zone.\n• Fly sequentially through all 4 green checkpoint rings.\n• Maintain steady control and finish under 60 seconds.";
+        [TextArea(3, 5)]
+        public string controls = "• Left Stick: Throttle (Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• 'B' Button / Esc: Return to Main Menu";
+        [TextArea(2, 3)]
+        public string gradingTips = "Evaluation is based on clean checkpoint navigation and completion time.";
+    }
+
+    [Header("Mission Configuration")]
+    public MissionId mission = MissionId.AutoDetect;
+    public BriefingContent customContent;
+
+    [Header("Behavior Settings")]
+    [Tooltip("Comfortable reading distance in meters directly in front of the VR camera.")]
+    public float spawnDistance = 1.30f;
+    [Tooltip("Panel fade-out speed in seconds after ready is pressed.")]
+    public float fadeOutDuration = 0.35f;
+
+    public event Action OnMissionReady;
+
+    private GameObject _panelRoot;
+    private CanvasGroup _canvasGroup;
+    private Text _promptText;
+    private bool _isReady = false;
+    private BriefingContent _activeContent;
+    private Camera _vrCamera;
+    private bool _hasPositionedOnce = false;
+
+    private readonly List<UnityEngine.XR.InputDevice> _cachedVRDevices = new List<UnityEngine.XR.InputDevice>();
+    private float _nextDeviceCheckTime = 0f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void AutoInitForActiveScene()
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+        TrySpawnBriefingForScene(activeScene.name);
+
+        SceneManager.sceneLoaded += (scene, mode) =>
+        {
+            TrySpawnBriefingForScene(scene.name);
+        };
+    }
+
+    private static void TrySpawnBriefingForScene(string sceneName)
+    {
+        if (!sceneName.StartsWith("Mission", StringComparison.OrdinalIgnoreCase)) return;
+
+        // In Mission 2, if Mission2LoadingScreen is active, let it handle Mission 2
+        if (sceneName.Equals("Mission2", StringComparison.OrdinalIgnoreCase))
+        {
+            if (FindFirstObjectByType<Mission2LoadingScreen>() != null) return;
+        }
+
+        if (FindFirstObjectByType<VRMissionBriefing>() != null) return;
+
+        GameObject briefingObj = new GameObject("[VRMissionBriefing_Auto]");
+        var briefing = briefingObj.AddComponent<VRMissionBriefing>();
+        briefing.mission = MissionId.AutoDetect;
+    }
+
+    private void Awake()
+    {
+        ResolveMissionContent();
+        DisarmSimulation();
+    }
+
+    private void Start()
+    {
+        _vrCamera = FindVRCamera();
+        CreateHolographicCard();
+    }
+
+    private void LateUpdate()
+    {
+        if (_isReady || _panelRoot == null) return;
+        UpdateCardPosition();
+    }
+
+    /// <summary>
+    /// Robustly locates the true VR headset camera, filtering out stream cameras,
+    /// minimap cameras, dash cameras, and deactivated desktop cameras.
+    /// </summary>
+    public static Camera FindVRCamera()
+    {
+        // 1. First Priority: Camera with active TrackedPoseDriver (OpenXR VR Headset)
+        var trackedDrivers = FindObjectsByType<UnityEngine.InputSystem.XR.TrackedPoseDriver>(FindObjectsSortMode.None);
+        foreach (var driver in trackedDrivers)
+        {
+            if (driver == null || !driver.isActiveAndEnabled) continue;
+            Camera c = driver.GetComponent<Camera>();
+            if (c != null && c.isActiveAndEnabled && c.targetTexture == null && IsLegitimateVRCamera(c))
+                return c;
+        }
+
+        // 2. Second Priority: Camera inside XR Origin / XR Rig hierarchy
+        Transform[] allTransforms = FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        foreach (var t in allTransforms)
+        {
+            if (t.name.Contains("XR Origin") || t.name.Contains("XR Rig"))
+            {
+                Camera[] xrCams = t.GetComponentsInChildren<Camera>(true);
+                foreach (var c in xrCams)
+                {
+                    if (c.isActiveAndEnabled && c.targetTexture == null && IsLegitimateVRCamera(c))
+                        return c;
+                }
+            }
+        }
+
+        // 3. Third Priority: Active Camera tagged MainCamera that is legitimate
+        Camera[] allCameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+        foreach (var c in allCameras)
+        {
+            if (c.isActiveAndEnabled && c.CompareTag("MainCamera") && c.targetTexture == null && IsLegitimateVRCamera(c))
+                return c;
+        }
+
+        // 4. Fallback: Any active legitimate scene camera
+        foreach (var c in allCameras)
+        {
+            if (c.isActiveAndEnabled && c.targetTexture == null && IsLegitimateVRCamera(c))
+                return c;
+        }
+
+        return Camera.main;
+    }
+
+    private static bool IsLegitimateVRCamera(Camera c)
+    {
+        if (c == null) return false;
+        string name = c.gameObject.name.ToLowerInvariant();
+        if (name.Contains("stream") || name.Contains("minimap") || name.Contains("dash") ||
+            name.Contains("fpv") || name.Contains("overview") || name.Contains("depth") || name.Contains("wall"))
+        {
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Smooth Lazy-Follow positioning: Keeps the card centered at eye-level in front of the VR camera.
+    /// </summary>
+    private void UpdateCardPosition()
+    {
+        if (_vrCamera == null)
+        {
+            _vrCamera = FindVRCamera();
+            if (_vrCamera == null) return;
+        }
+
+        Vector3 camPos = _vrCamera.transform.position;
+        Vector3 camFwd = _vrCamera.transform.forward;
+        camFwd.y = 0f;
+        if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.forward;
+        camFwd.Normalize();
+
+        Vector3 desiredPos = camPos + camFwd * spawnDistance;
+        desiredPos.y = camPos.y - 0.05f; // Eye level with subtle downward angle for natural reading posture
+
+        Quaternion desiredRot = Quaternion.LookRotation(camFwd, Vector3.up);
+
+        if (!_hasPositionedOnce)
+        {
+            _panelRoot.transform.position = desiredPos;
+            _panelRoot.transform.rotation = desiredRot;
+            _hasPositionedOnce = true;
+        }
+        else
+        {
+            Vector3 toCard = _panelRoot.transform.position - camPos;
+            toCard.y = 0f;
+            float angle = Vector3.Angle(camFwd, toCard);
+            float dist = Vector3.Distance(_panelRoot.transform.position, desiredPos);
+
+            // If player turns head > 20 degrees or moves > 0.35m, smoothly re-center into view
+            if (angle > 20f || dist > 0.35f)
+            {
+                _panelRoot.transform.position = Vector3.Lerp(_panelRoot.transform.position, desiredPos, Time.unscaledDeltaTime * 4.5f);
+                _panelRoot.transform.rotation = Quaternion.Slerp(_panelRoot.transform.rotation, desiredRot, Time.unscaledDeltaTime * 4.5f);
+            }
+            else
+            {
+                // Smoothly billboard to face the player's eyes directly
+                Vector3 lookDir = _panelRoot.transform.position - camPos;
+                if (lookDir.sqrMagnitude > 0.001f)
+                {
+                    _panelRoot.transform.rotation = Quaternion.LookRotation(lookDir, Vector3.up);
+                }
+            }
+        }
+    }
+
+    private void ResolveMissionContent()
+    {
+        MissionId detectedId = mission;
+        if (detectedId == MissionId.AutoDetect)
+        {
+            string sceneName = SceneManager.GetActiveScene().name.ToLowerInvariant();
+            if (sceneName.Contains("mission1")) detectedId = MissionId.Mission1;
+            else if (sceneName.Contains("mission2")) detectedId = MissionId.Mission2;
+            else if (sceneName.Contains("mission3")) detectedId = MissionId.Mission3;
+            else if (sceneName.Contains("mission4")) detectedId = MissionId.Mission4;
+            else if (sceneName.Contains("mission5")) detectedId = MissionId.Mission5;
+            else detectedId = MissionId.Mission1;
+        }
+
+        switch (detectedId)
+        {
+            case MissionId.Mission1:
+                _activeContent = new BriefingContent
+                {
+                    missionBadge = "MISSION 01",
+                    missionTitle = "FLIGHT FOUNDATIONS",
+                    category = "BASIC FLIGHT & RING COURSE",
+                    objectives = "• Take off and stabilize your quadcopter in the hover zone.\n• Fly sequentially through all green checkpoint rings.\n• Maintain smooth flight lines and complete under 60 seconds.",
+                    controls = "• Left Stick: Throttle (Altitude Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    gradingTips = "Final grade is based on rings cleared (10 pts) and completion time."
+                };
+                break;
+
+            case MissionId.Mission2:
+                _activeContent = new BriefingContent
+                {
+                    missionBadge = "MISSION 02",
+                    missionTitle = "SURVEILLANCE & PURSUIT",
+                    category = "URBAN TARGET TRACKING",
+                    objectives = "• Hostile drone detected in the metropolitan district.\n• Intercept and shadow the target within 20 meters.\n• Maintain visual tracking without crashing into city structures.",
+                    controls = "• Left Stick: Throttle & Yaw | Right Stick: Pitch & Roll\n• Right Grip: Toggle FPV / 3rd-Person Chase Camera\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    gradingTips = "Grade is based on target proximity tracking and flight stability."
+                };
+                break;
+
+            case MissionId.Mission3:
+                _activeContent = new BriefingContent
+                {
+                    missionBadge = "MISSION 03",
+                    missionTitle = "AUTONOMOUS FLIGHT PLANNER",
+                    category = "WAYPOINT ROUTE DESIGN",
+                    objectives = "• Examine the 3D holographic tabletop map of the sector.\n• Point laser and press Trigger to plot consecutive waypoints.\n• Connect launch pad through all survey zones to the target.\n• Press Execute to launch automated UAV flight plan.",
+                    controls = "• Laser + Trigger: Place flight waypoints on tabletop map\n• Menu / Primary Button ('A'): Execute flight plan\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    gradingTips = "Ensure the flight path passes through all target survey zones."
+                };
+                break;
+
+            case MissionId.Mission4:
+                _activeContent = new BriefingContent
+                {
+                    missionBadge = "MISSION 04",
+                    missionTitle = "DRONE THEORY & REGULATIONS",
+                    category = "PILOT CERTIFICATION EXAM",
+                    objectives = "• Official pilot theory examination covering airspace rules.\n• Answer 5 multiple-choice questions on drone safety and physics.\n• Achieve 80% or higher to earn your certified pilot badge.",
+                    controls = "• Right Controller Laser: Point at answer options (A, B, C, or D)\n• Trigger: Select and lock in answer\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    gradingTips = "Score at least 4 out of 5 correct answers to pass certification."
+                };
+                break;
+
+            case MissionId.Mission5:
+                _activeContent = new BriefingContent
+                {
+                    missionBadge = "MISSION 05",
+                    missionTitle = "SWARM FLEET COMMAND",
+                    category = "MULTI-UAV OPERATIONS & FAIL-SAFE",
+                    objectives = "• Command a 3-drone search and rescue swarm fleet.\n• Assign each drone to a unique surveillance sector (A, B, or C).\n• Launch swarm and monitor fleet telemetry.\n• Stand by for emergency fail-safe protocol if an alarm sounds!",
+                    controls = "• Laser Pointer: Select Drone and Sector on the interactive console\n• Launch Button: Dispatches the swarm once all sectors are assigned\n• Emergency Button: Activates fail-safe return for malfunctioning drone\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    gradingTips = "Successfully deploy the swarm and react rapidly to in-flight emergency."
+                };
+                break;
+
+            default:
+                _activeContent = customContent ?? new BriefingContent();
+                break;
+        }
+    }
+
+    private void DisarmSimulation()
+    {
+        DroneController playerDrone = FindFirstObjectByType<DroneController>();
+        if (playerDrone != null) playerDrone.SetFlightEnabled(false);
+
+        EnemyDroneWaypoint enemy = FindFirstObjectByType<EnemyDroneWaypoint>();
+        if (enemy != null) enemy.SetPaused(true);
+    }
+
+    private void CreateHolographicCard()
+    {
+        _panelRoot = new GameObject("VR_MissionBriefingCard");
+
+        // Initial default placement directly in front of VR camera
+        Vector3 spawnPos = Vector3.forward * spawnDistance + Vector3.up * 0.05f;
+        Quaternion spawnRot = Quaternion.identity;
+
+        if (_vrCamera != null)
+        {
+            Vector3 camForward = _vrCamera.transform.forward;
+            camForward.y = 0f;
+            if (camForward.sqrMagnitude < 0.001f) camForward = Vector3.forward;
+            camForward.Normalize();
+
+            spawnPos = _vrCamera.transform.position + camForward * spawnDistance;
+            spawnPos.y = _vrCamera.transform.position.y - 0.05f;
+            spawnRot = Quaternion.LookRotation(camForward, Vector3.up);
+            _hasPositionedOnce = true;
+        }
+
+        _panelRoot.transform.position = spawnPos;
+        _panelRoot.transform.rotation = spawnRot;
+        _panelRoot.transform.localScale = Vector3.one * 0.0014f;
+
+        Canvas canvas = _panelRoot.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.sortingOrder = 6000;
+
+        _canvasGroup = _panelRoot.AddComponent<CanvasGroup>();
+
+        RectTransform rootRt = _panelRoot.GetComponent<RectTransform>();
+        rootRt.sizeDelta = new Vector2(860f, 580f);
+
+        // 1. Dark frosted glass background
+        GameObject bgObj = new GameObject("Background");
+        bgObj.transform.SetParent(_panelRoot.transform, false);
+        Image bgImg = bgObj.AddComponent<Image>();
+        bgImg.color = new Color(0.03f, 0.06f, 0.12f, 0.94f);
+        bgImg.raycastTarget = false;
+        RectTransform bgRt = bgObj.GetComponent<RectTransform>();
+        bgRt.anchorMin = Vector2.zero;
+        bgRt.anchorMax = Vector2.one;
+        bgRt.sizeDelta = Vector2.zero;
+
+        // 2. Cybernetic Border Outline
+        Outline outline = bgObj.AddComponent<Outline>();
+        outline.effectColor = new Color(0f, 0.8f, 1f, 0.6f);
+        outline.effectDistance = new Vector2(2f, 2f);
+
+        Font defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (defaultFont == null) defaultFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        // 3. Header: Mission Badge & Title
+        GameObject headerObj = new GameObject("Header");
+        headerObj.transform.SetParent(_panelRoot.transform, false);
+        Text headerText = headerObj.AddComponent<Text>();
+        headerText.font = defaultFont;
+        headerText.text = $"<color=#00E5FF><b>[{_activeContent.missionBadge}]</b></color>  <b>{_activeContent.missionTitle}</b>\n<size=16><color=#7FA8D0>{_activeContent.category}</color></size>";
+        headerText.fontSize = 24;
+        headerText.alignment = TextAnchor.MiddleCenter;
+        headerText.color = Color.white;
+        headerText.supportRichText = true;
+        headerText.raycastTarget = false;
+        RectTransform headerRt = headerObj.GetComponent<RectTransform>();
+        headerRt.anchoredPosition = new Vector2(0f, 220f);
+        headerRt.sizeDelta = new Vector2(800f, 75f);
+
+        // 4. Section 1: Objectives (What to do)
+        GameObject objBlock = new GameObject("ObjectivesBlock");
+        objBlock.transform.SetParent(_panelRoot.transform, false);
+        Text objText = objBlock.AddComponent<Text>();
+        objText.font = defaultFont;
+        objText.text = $"<color=#00E5FF><b>► MISSION OBJECTIVES (WHAT TO DO):</b></color>\n{_activeContent.objectives}";
+        objText.fontSize = 19;
+        objText.alignment = TextAnchor.UpperLeft;
+        objText.color = new Color(0.92f, 0.95f, 1f, 1f);
+        objText.supportRichText = true;
+        objText.raycastTarget = false;
+        RectTransform objRt = objBlock.GetComponent<RectTransform>();
+        objRt.anchoredPosition = new Vector2(0f, 110f);
+        objRt.sizeDelta = new Vector2(780f, 110f);
+
+        // 5. Section 2: Controls & Actions (How to act)
+        GameObject ctrlBlock = new GameObject("ControlsBlock");
+        ctrlBlock.transform.SetParent(_panelRoot.transform, false);
+        Text ctrlText = ctrlBlock.AddComponent<Text>();
+        ctrlText.font = defaultFont;
+        ctrlText.text = $"<color=#FFD700><b>► CONTROLS & FLIGHT MANUAL:</b></color>\n{_activeContent.controls}";
+        ctrlText.fontSize = 19;
+        ctrlText.alignment = TextAnchor.UpperLeft;
+        ctrlText.color = new Color(0.92f, 0.95f, 1f, 1f);
+        ctrlText.supportRichText = true;
+        ctrlText.raycastTarget = false;
+        RectTransform ctrlRt = ctrlBlock.GetComponent<RectTransform>();
+        ctrlRt.anchoredPosition = new Vector2(0f, -20f);
+        ctrlRt.sizeDelta = new Vector2(780f, 105f);
+
+        // 6. Section 3: Grading / Tips
+        GameObject tipBlock = new GameObject("TipsBlock");
+        tipBlock.transform.SetParent(_panelRoot.transform, false);
+        Text tipText = tipBlock.AddComponent<Text>();
+        tipText.font = defaultFont;
+        tipText.text = $"<color=#00FFAA><b>► SCORING TIP:</b></color> {_activeContent.gradingTips}";
+        tipText.fontSize = 17;
+        tipText.alignment = TextAnchor.UpperLeft;
+        tipText.color = new Color(0.75f, 0.9f, 0.85f, 1f);
+        tipText.supportRichText = true;
+        tipText.raycastTarget = false;
+        RectTransform tipRt = tipBlock.GetComponent<RectTransform>();
+        tipRt.anchoredPosition = new Vector2(0f, -120f);
+        tipRt.sizeDelta = new Vector2(780f, 50f);
+
+        // 7. Ready Action Button & Pulsing Prompt
+        GameObject readyPromptObj = new GameObject("ReadyPrompt");
+        readyPromptObj.transform.SetParent(_panelRoot.transform, false);
+        _promptText = readyPromptObj.AddComponent<Text>();
+        _promptText.font = defaultFont;
+        _promptText.text = "► PRESS TRIGGER OR 'A' WHEN READY ◄";
+        _promptText.fontSize = 26;
+        _promptText.fontStyle = FontStyle.Bold;
+        _promptText.alignment = TextAnchor.MiddleCenter;
+        _promptText.color = new Color(1f, 0.85f, 0.2f, 1f);
+        _promptText.raycastTarget = false;
+        RectTransform readyRt = readyPromptObj.GetComponent<RectTransform>();
+        readyRt.anchoredPosition = new Vector2(0f, -195f);
+        readyRt.sizeDelta = new Vector2(800f, 50f);
+
+        // 8. Interactive Click Button for UI laser pointer
+        GameObject btnObj = new GameObject("ReadyButton");
+        btnObj.transform.SetParent(_panelRoot.transform, false);
+        Image btnImg = btnObj.AddComponent<Image>();
+        btnImg.color = new Color(0f, 0.6f, 0.8f, 0.45f);
+        Button btn = btnObj.AddComponent<Button>();
+        btn.targetGraphic = btnImg;
+        btn.onClick.AddListener(ConfirmReadyAndLaunch);
+        RectTransform btnRt = btnObj.GetComponent<RectTransform>();
+        btnRt.anchoredPosition = new Vector2(0f, -245f);
+        btnRt.sizeDelta = new Vector2(400f, 44f);
+
+        GameObject btnLabel = new GameObject("BtnLabel");
+        btnLabel.transform.SetParent(btnObj.transform, false);
+        Text btnLabelText = btnLabel.AddComponent<Text>();
+        btnLabelText.font = defaultFont;
+        btnLabelText.text = "START MISSION (CLICK / TRIGGER)";
+        btnLabelText.fontSize = 18;
+        btnLabelText.fontStyle = FontStyle.Bold;
+        btnLabelText.alignment = TextAnchor.MiddleCenter;
+        btnLabelText.color = Color.white;
+        btnLabelText.raycastTarget = false;
+        RectTransform btnLabelRt = btnLabel.GetComponent<RectTransform>();
+        btnLabelRt.anchorMin = Vector2.zero;
+        btnLabelRt.anchorMax = Vector2.one;
+        btnLabelRt.sizeDelta = Vector2.zero;
+    }
+
+    private void Update()
+    {
+        if (_isReady) return;
+
+        // Smooth pulsing glow on ready prompt
+        if (_promptText != null)
+        {
+            float pulse = Mathf.PingPong(Time.unscaledTime * 2.2f, 0.4f) + 0.6f;
+            _promptText.color = new Color(1f, 0.85f, 0.2f, pulse);
+        }
+
+        // Check user input: VR Controllers, Gamepad, Keyboard, Mouse
+        if (CheckUserInputReady())
+        {
+            ConfirmReadyAndLaunch();
+        }
+    }
+
+    private bool CheckUserInputReady()
+    {
+        // 1. VR Controllers (Right & Left)
+        if (Time.unscaledTime >= _nextDeviceCheckTime)
+        {
+            _nextDeviceCheckTime = Time.unscaledTime + 0.15f;
+            _cachedVRDevices.Clear();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Controller, _cachedVRDevices);
+        }
+
+        for (int i = 0; i < _cachedVRDevices.Count; i++)
+        {
+            var device = _cachedVRDevices[i];
+            if (!device.isValid) continue;
+
+            if (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton, out bool triggerBtn) && triggerBtn)
+                return true;
+            if (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trigger, out float triggerVal) && triggerVal > 0.5f)
+                return true;
+            if (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool primaryBtn) && primaryBtn)
+                return true;
+        }
+
+        // 2. Gamepad
+        var gp = Gamepad.current;
+        if (gp != null)
+        {
+            if (gp.buttonSouth.wasPressedThisFrame || gp.rightTrigger.wasPressedThisFrame || gp.leftTrigger.wasPressedThisFrame)
+                return true;
+        }
+
+        // 3. Keyboard & Mouse (for Play Mode & PC testing)
+        var kb = Keyboard.current;
+        if (kb != null)
+        {
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+                return true;
+        }
+
+        var mouse = Mouse.current;
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public void ConfirmReadyAndLaunch()
+    {
+        if (_isReady) return;
+        _isReady = true;
+
+        if (_promptText != null)
+        {
+            _promptText.text = "● SYSTEMS ARMED - COMMENCING MISSION!";
+            _promptText.color = new Color(0f, 1f, 0.5f, 1f);
+        }
+
+        VRHapticFeedback.Success();
+
+        // 1. Arm player drone flight controls
+        DroneController playerDrone = FindFirstObjectByType<DroneController>();
+        if (playerDrone != null)
+        {
+            playerDrone.SetFlightEnabled(true);
+        }
+
+        // 2. Unpause enemy drone if pursuit mission
+        EnemyDroneWaypoint enemy = FindFirstObjectByType<EnemyDroneWaypoint>();
+        if (enemy != null)
+        {
+            enemy.SetPaused(false);
+        }
+
+        // 3. Start Mission 1 Timer freshly (zero penalty for reading time)
+        if (GameManager.instance != null)
+        {
+            GameManager.instance.StartMissionTimer();
+        }
+
+        // 4. Start Mission 2 if FollowMissionManager present
+        FollowMissionManager mission2Mgr = FindFirstObjectByType<FollowMissionManager>();
+        if (mission2Mgr != null)
+        {
+            mission2Mgr.StartMission();
+        }
+
+        OnMissionReady?.Invoke();
+
+        StartCoroutine(FadeOutRoutine());
+    }
+
+    private IEnumerator FadeOutRoutine()
+    {
+        yield return new WaitForSecondsRealtime(0.25f);
+
+        if (_canvasGroup != null)
+        {
+            float elapsed = 0f;
+            while (elapsed < fadeOutDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                _canvasGroup.alpha = Mathf.Lerp(1f, 0f, elapsed / fadeOutDuration);
+                yield return null;
+            }
+        }
+
+        if (_panelRoot != null)
+        {
+            Destroy(_panelRoot);
+        }
+
+        Destroy(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        DroneController playerDrone = FindFirstObjectByType<DroneController>();
+        if (playerDrone != null) playerDrone.SetFlightEnabled(true);
+
+        EnemyDroneWaypoint enemy = FindFirstObjectByType<EnemyDroneWaypoint>();
+        if (enemy != null) enemy.SetPaused(false);
+    }
+}

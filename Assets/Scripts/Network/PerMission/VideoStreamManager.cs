@@ -25,6 +25,7 @@ public class VideoStreamManager : MonoBehaviour
     private RTCPeerConnection peerConnection;
     private VideoStreamTrack videoTrack;
     private Coroutine webRtcUpdateCoroutine;
+    private string whipResourceUrl = null;
     public void StartStreaming()
     {
         if (string.IsNullOrEmpty(SessionManager.RoomKey))
@@ -146,9 +147,9 @@ public class VideoStreamManager : MonoBehaviour
 
         string sdpOffer = peerConnection.LocalDescription.sdp;
 
-        // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 8889)
-        // URL Format: http://MEDIAMTX_HOST:8889/session_<session_id>/whip
-        string whipUrl = $"http://{NetworkConfig.MEDIAMTX_HOST}:8889/{SessionManager.RoomKey}/whip";
+        // 5. Send the Offer to MediaMTX using the WHIP endpoint (Port 18889)
+        // URL Format: http://<DOMAIN_IP>:18889/session_<session_id>/whip
+        string whipUrl = NetworkConfig.GetWhipPublishUrl(SessionManager.RoomKey);
         
         using (UnityWebRequest request = new UnityWebRequest(whipUrl, "POST"))
         {
@@ -157,6 +158,7 @@ public class VideoStreamManager : MonoBehaviour
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/sdp");
+            request.timeout = 10;
 
             Debug.Log("Sending WebRTC WHIP Offer to: " + whipUrl);
             yield return request.SendWebRequest();
@@ -168,6 +170,22 @@ public class VideoStreamManager : MonoBehaviour
             }
             else
             {
+                // Capture the Location header to DELETE when the mission ends (Section 6)
+                string locHeader = request.GetResponseHeader("Location");
+                if (!string.IsNullOrEmpty(locHeader))
+                {
+                    if (locHeader.StartsWith("http://") || locHeader.StartsWith("https://"))
+                    {
+                        whipResourceUrl = locHeader;
+                    }
+                    else
+                    {
+                        System.Uri baseUri = new System.Uri(whipUrl);
+                        whipResourceUrl = new System.Uri(baseUri, locHeader).ToString();
+                    }
+                    Debug.Log($"[VideoStream] WHIP Resource URL: {whipResourceUrl}");
+                }
+
                 // 6. Success! The server accepted our stream and replied with an Answer.
                 string answerSdp = request.downloadHandler.text;
                 
@@ -189,13 +207,42 @@ public class VideoStreamManager : MonoBehaviour
     public void StopStreaming()
     {
         Debug.Log("Stopping WebRTC Video Stream.");
+
+        // Section 6: When the mission ends: DELETE the Location URL, then close the peer connection
+        if (!string.IsNullOrEmpty(whipResourceUrl))
+        {
+            string urlToDelete = whipResourceUrl;
+            whipResourceUrl = null;
+            StartCoroutine(DeleteWhipResourceRoutine(urlToDelete));
+        }
+
         videoTrack?.Dispose();
+        videoTrack = null;
         peerConnection?.Close();
         peerConnection?.Dispose();
+        peerConnection = null;
         if (webRtcUpdateCoroutine != null)
         {
             StopCoroutine(webRtcUpdateCoroutine);
             webRtcUpdateCoroutine = null;
+        }
+    }
+
+    private IEnumerator DeleteWhipResourceRoutine(string resourceUrl)
+    {
+        Debug.Log($"[VideoStream] Sending DELETE to WHIP resource: {resourceUrl}");
+        using (UnityWebRequest deleteReq = UnityWebRequest.Delete(resourceUrl))
+        {
+            deleteReq.timeout = 5;
+            yield return deleteReq.SendWebRequest();
+            if (deleteReq.result != UnityWebRequest.Result.Success)
+            {
+                Debug.LogWarning($"[VideoStream] WHIP DELETE response: {deleteReq.error}");
+            }
+            else
+            {
+                Debug.Log("[VideoStream] WHIP resource deleted successfully.");
+            }
         }
     }
 

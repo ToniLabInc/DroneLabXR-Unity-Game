@@ -143,12 +143,14 @@ public class QuizManager : MonoBehaviour
         {
             clickedButton.GetComponent<Image>().color = correctColor;
             if (correctSound != null) audioSource.PlayOneShot(correctSound);
+            VRHapticFeedback.Success();
             score++;
         }
         else
         {
             clickedButton.GetComponent<Image>().color = wrongColor;
             if (wrongSound != null) audioSource.PlayOneShot(wrongSound);
+            VRHapticFeedback.Warning();
 
             // Highlight the correct answer as well
             if (currentQ.correct_answer == "A") buttonA.GetComponent<Image>().color = correctColor;
@@ -181,14 +183,24 @@ public class QuizManager : MonoBehaviour
         // Calculate percentage (0 to 100)
         float finalGrade = ((float)score / activeQuestions.Count) * 100f;
 
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null)
+        if (finalGrade >= 50f)
         {
-            session.EndSessionAndSubmitGrade(finalGrade);
+            VRHapticFeedback.Success();
         }
         else
         {
-            Debug.LogWarning("No SessionManager found. Cannot submit grade.");
+            VRHapticFeedback.Warning();
+        }
+
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null)
+        {
+            session.EndSessionAndSubmitGrade(finalGrade, "completed");
+        }
+        else
+        {
+            Debug.LogWarning("No SessionManager found. Returning to Menu.");
+            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
         }
     }
 
@@ -281,7 +293,7 @@ public class QuizManager : MonoBehaviour
         }
 
         SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(partialGrade);
-        else UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        if (session != null) session.EndSessionAndSubmitGrade(partialGrade, "aborted");
+        else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
     }
 }

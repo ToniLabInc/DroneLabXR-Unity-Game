@@ -3661,6 +3661,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4224894429430044076, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
   m_PrefabInstance: {fileID: 1209669587}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1209669589 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2774642751935741903, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+  m_PrefabInstance: {fileID: 1209669587}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1249240179
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4082,6 +4087,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 145
       objectReference: {fileID: 0}
+    - target: {fileID: 4317206818555323501, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+      propertyPath: nextCheckpoint
+      value: 
+      objectReference: {fileID: 1209669589}
     - target: {fileID: 8041285392513980400, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -6158,6 +6167,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4317206818555323501, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+      propertyPath: nextCheckpoint
+      value: 
+      objectReference: {fileID: 2021540983}
+    - target: {fileID: 4317206818555323501, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
       propertyPath: newInstructionMessage
       value: Now you have to pass throught all rings to finish Mission 1
       objectReference: {fileID: 0}
@@ -6495,6 +6508,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4317206818555323501, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+      propertyPath: nextCheckpoint
+      value: 
+      objectReference: {fileID: 2045554395}
     - target: {fileID: 8041285392513980400, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -6515,6 +6532,11 @@ PrefabInstance:
 --- !u!4 &2021540982 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4224894429430044076, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+  m_PrefabInstance: {fileID: 2021540981}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &2021540983 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2774642751935741903, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
   m_PrefabInstance: {fileID: 2021540981}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2042173311
@@ -6651,6 +6673,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4317206818555323501, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+      propertyPath: nextCheckpoint
+      value: 
+      objectReference: {fileID: 1209669589}
     - target: {fileID: 8041285392513980400, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -6671,6 +6697,11 @@ PrefabInstance:
 --- !u!4 &2045554394 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4224894429430044076, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
+  m_PrefabInstance: {fileID: 2045554393}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &2045554395 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2774642751935741903, guid: a0d398ada53fed8678c9fe6ee446e36a, type: 3}
   m_PrefabInstance: {fileID: 2045554393}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2052549219
