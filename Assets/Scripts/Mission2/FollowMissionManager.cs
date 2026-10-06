@@ -133,20 +133,37 @@ public class FollowMissionManager : MonoBehaviour
         if (useLoadingCountdown)
         {
             if (enemyDroneWaypoint != null) enemyDroneWaypoint.SetPaused(true);
-
-            Mission2LoadingScreen loadingScreen = FindFirstObjectByType<Mission2LoadingScreen>();
-            if (loadingScreen == null)
+            if (playerDrone != null)
             {
-                loadingScreen = gameObject.AddComponent<Mission2LoadingScreen>();
-                loadingScreen.missionManager = this;
-                loadingScreen.enemyDrone = enemyDroneWaypoint;
-                if (playerDrone != null) loadingScreen.playerDrone = playerDrone.GetComponent<DroneController>();
+                DroneController dc = playerDrone.GetComponent<DroneController>();
+                if (dc != null) dc.SetFlightEnabled(false);
+            }
+
+            VRMissionBriefing briefing = FindFirstObjectByType<VRMissionBriefing>();
+            if (briefing != null)
+            {
+                briefing.OnMissionReady += StartMission;
+            }
+            else
+            {
+                StartCoroutine(WaitForBriefingRoutine());
             }
         }
         else
         {
             StartMission();
         }
+    }
+
+    private IEnumerator WaitForBriefingRoutine()
+    {
+        VRMissionBriefing briefing = null;
+        while (briefing == null)
+        {
+            briefing = FindFirstObjectByType<VRMissionBriefing>();
+            yield return null;
+        }
+        briefing.OnMissionReady += StartMission;
     }
 
     private UnityEngine.XR.InputDevice _cachedRightController;

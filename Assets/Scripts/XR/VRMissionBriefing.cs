@@ -10,12 +10,13 @@ using UnityEngine.XR;
 /// <summary>
 /// Universal VR Holographic Mission Briefing & Ready System.
 /// 
-/// Solves user orientation and placement across all missions:
+/// Solves user orientation, stability, and duplicate notes across all missions:
 /// 1. Accurately locates the true VR headset camera (inside XR Origin with TrackedPoseDriver),
 ///    ignoring all stream, dash, minimap, or orphaned desktop cameras.
-/// 2. Places the holographic briefing card directly at eye level (1.30m in front of VR gaze).
-/// 3. Features intelligent "Lazy Follow": gently floats in front of the player if they turn their head
-///    so the card is NEVER behind, to the side, or out of reach.
+/// 2. Spawns ONLY ONCE per mission scene (zero duplicate cards).
+/// 3. Anchors firmly in space at comfortable eye level (1.35m directly in front of gaze).
+///    Remains completely stationary and rock-solid while reading (NO micro-stutter or Lerp judder).
+///    Only re-centers if the player turns around more than 60 degrees.
 /// 4. Presents clear objectives, flight/laser controls, and scoring tips.
 /// 5. Waits until the user confirms they are READY (VR Trigger pull, Button 'A', Gamepad, Space/Enter, or Click).
 /// 6. Safely disarms flight controls and halts timers while reading so no time penalty is accrued.
@@ -53,7 +54,7 @@ public class VRMissionBriefing : MonoBehaviour
 
     [Header("Behavior Settings")]
     [Tooltip("Comfortable reading distance in meters directly in front of the VR camera.")]
-    public float spawnDistance = 1.30f;
+    public float spawnDistance = 1.35f;
     [Tooltip("Panel fade-out speed in seconds after ready is pressed.")]
     public float fadeOutDuration = 0.35f;
 
@@ -65,7 +66,6 @@ public class VRMissionBriefing : MonoBehaviour
     private bool _isReady = false;
     private BriefingContent _activeContent;
     private Camera _vrCamera;
-    private bool _hasPositionedOnce = false;
 
     private readonly List<UnityEngine.XR.InputDevice> _cachedVRDevices = new List<UnityEngine.XR.InputDevice>();
     private float _nextDeviceCheckTime = 0f;
@@ -86,12 +86,7 @@ public class VRMissionBriefing : MonoBehaviour
     {
         if (!sceneName.StartsWith("Mission", StringComparison.OrdinalIgnoreCase)) return;
 
-        // In Mission 2, if Mission2LoadingScreen is active, let it handle Mission 2
-        if (sceneName.Equals("Mission2", StringComparison.OrdinalIgnoreCase))
-        {
-            if (FindFirstObjectByType<Mission2LoadingScreen>() != null) return;
-        }
-
+        // Prevent any duplicate spawning
         if (FindFirstObjectByType<VRMissionBriefing>() != null) return;
 
         GameObject briefingObj = new GameObject("[VRMissionBriefing_Auto]");
@@ -105,16 +100,48 @@ public class VRMissionBriefing : MonoBehaviour
         DisarmSimulation();
     }
 
-    private void Start()
+    private IEnumerator Start()
     {
+        // Wait 1 frame for OpenXR tracking & XR Rig transforms to settle
+        yield return null;
+
         _vrCamera = FindVRCamera();
         CreateHolographicCard();
+        AnchorCardInFrontOfUser();
     }
 
     private void LateUpdate()
     {
         if (_isReady || _panelRoot == null) return;
-        UpdateCardPosition();
+
+        if (_vrCamera == null)
+        {
+            _vrCamera = FindVRCamera();
+            if (_vrCamera == null) return;
+        }
+
+        Vector3 camPos = _vrCamera.transform.position;
+        Vector3 camFwd = _vrCamera.transform.forward;
+        camFwd.y = 0f;
+        if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.forward;
+        camFwd.Normalize();
+
+        Vector3 toCard = _panelRoot.transform.position - camPos;
+        toCard.y = 0f;
+        float angle = Vector3.Angle(camFwd, toCard);
+        float dist = Vector3.Distance(_panelRoot.transform.position, camPos);
+
+        // ONLY re-center if the user has turned far away (> 60 deg) or moved out of range (> 2.2m or < 0.6m)
+        // Keeps the card 100% stationary and judder-free while reading!
+        if (angle > 60f || dist > 2.2f || dist < 0.6f)
+        {
+            Vector3 desiredPos = camPos + camFwd * spawnDistance;
+            desiredPos.y = camPos.y - 0.05f;
+            Quaternion desiredRot = Quaternion.LookRotation(camFwd, Vector3.up);
+
+            _panelRoot.transform.position = Vector3.Lerp(_panelRoot.transform.position, desiredPos, Time.unscaledDeltaTime * 6f);
+            _panelRoot.transform.rotation = Quaternion.Slerp(_panelRoot.transform.rotation, desiredRot, Time.unscaledDeltaTime * 6f);
+        }
     }
 
     /// <summary>
@@ -153,14 +180,18 @@ public class VRMissionBriefing : MonoBehaviour
         foreach (var c in allCameras)
         {
             if (c.isActiveAndEnabled && c.CompareTag("MainCamera") && c.targetTexture == null && IsLegitimateVRCamera(c))
+            {
                 return c;
+            }
         }
 
         // 4. Fallback: Any active legitimate scene camera
         foreach (var c in allCameras)
         {
             if (c.isActiveAndEnabled && c.targetTexture == null && IsLegitimateVRCamera(c))
+            {
                 return c;
+            }
         }
 
         return Camera.main;
@@ -179,15 +210,13 @@ public class VRMissionBriefing : MonoBehaviour
     }
 
     /// <summary>
-    /// Smooth Lazy-Follow positioning: Keeps the card centered at eye-level in front of the VR camera.
+    /// Firmly anchors the briefing card in space directly in front of the VR camera.
+    /// Parents to the XR Rig so moving the rig maintains relative distance with zero head judder.
     /// </summary>
-    private void UpdateCardPosition()
+    private void AnchorCardInFrontOfUser()
     {
-        if (_vrCamera == null)
-        {
-            _vrCamera = FindVRCamera();
-            if (_vrCamera == null) return;
-        }
+        if (_vrCamera == null) _vrCamera = FindVRCamera();
+        if (_vrCamera == null || _panelRoot == null) return;
 
         Vector3 camPos = _vrCamera.transform.position;
         Vector3 camFwd = _vrCamera.transform.forward;
@@ -195,39 +224,18 @@ public class VRMissionBriefing : MonoBehaviour
         if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.forward;
         camFwd.Normalize();
 
-        Vector3 desiredPos = camPos + camFwd * spawnDistance;
-        desiredPos.y = camPos.y - 0.05f; // Eye level with subtle downward angle for natural reading posture
+        Vector3 targetPos = camPos + camFwd * spawnDistance;
+        targetPos.y = camPos.y - 0.05f;
 
-        Quaternion desiredRot = Quaternion.LookRotation(camFwd, Vector3.up);
+        _panelRoot.transform.position = targetPos;
+        _panelRoot.transform.rotation = Quaternion.LookRotation(camFwd, Vector3.up);
 
-        if (!_hasPositionedOnce)
+        // Parent to XR Rig / Camera parent so room-scale movements move with player,
+        // but head rotation does NOT move the card
+        Transform rigParent = _vrCamera.transform.parent;
+        if (rigParent != null)
         {
-            _panelRoot.transform.position = desiredPos;
-            _panelRoot.transform.rotation = desiredRot;
-            _hasPositionedOnce = true;
-        }
-        else
-        {
-            Vector3 toCard = _panelRoot.transform.position - camPos;
-            toCard.y = 0f;
-            float angle = Vector3.Angle(camFwd, toCard);
-            float dist = Vector3.Distance(_panelRoot.transform.position, desiredPos);
-
-            // If player turns head > 20 degrees or moves > 0.35m, smoothly re-center into view
-            if (angle > 20f || dist > 0.35f)
-            {
-                _panelRoot.transform.position = Vector3.Lerp(_panelRoot.transform.position, desiredPos, Time.unscaledDeltaTime * 4.5f);
-                _panelRoot.transform.rotation = Quaternion.Slerp(_panelRoot.transform.rotation, desiredRot, Time.unscaledDeltaTime * 4.5f);
-            }
-            else
-            {
-                // Smoothly billboard to face the player's eyes directly
-                Vector3 lookDir = _panelRoot.transform.position - camPos;
-                if (lookDir.sqrMagnitude > 0.001f)
-                {
-                    _panelRoot.transform.rotation = Quaternion.LookRotation(lookDir, Vector3.up);
-                }
-            }
+            _panelRoot.transform.SetParent(rigParent, true);
         }
     }
 
@@ -266,8 +274,8 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "SURVEILLANCE & PURSUIT",
                     category = "URBAN TARGET TRACKING",
                     objectives = "• Hostile drone detected in the metropolitan district.\n• Intercept and shadow the target within 20 meters.\n• Maintain visual tracking without crashing into city structures.",
-                    controls = "• Left Stick: Throttle & Yaw | Right Stick: Pitch & Roll\n• Right Grip: Toggle FPV / 3rd-Person Chase Camera\n• Controller 'B' Button / Esc: Return to Main Menu",
-                    gradingTips = "Grade is based on target proximity tracking and flight stability."
+                    controls = "• Left Stick: Throttle (Altitude Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• Right Grip: Toggle FPV / 3rd-Person Chase Camera\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    gradingTips = "Stay within 20m of the target. Proximity tracking earns maximum grade."
                 };
                 break;
 
@@ -326,7 +334,6 @@ public class VRMissionBriefing : MonoBehaviour
     {
         _panelRoot = new GameObject("VR_MissionBriefingCard");
 
-        // Initial default placement directly in front of VR camera
         Vector3 spawnPos = Vector3.forward * spawnDistance + Vector3.up * 0.05f;
         Quaternion spawnRot = Quaternion.identity;
 
@@ -340,7 +347,6 @@ public class VRMissionBriefing : MonoBehaviour
             spawnPos = _vrCamera.transform.position + camForward * spawnDistance;
             spawnPos.y = _vrCamera.transform.position.y - 0.05f;
             spawnRot = Quaternion.LookRotation(camForward, Vector3.up);
-            _hasPositionedOnce = true;
         }
 
         _panelRoot.transform.position = spawnPos;
