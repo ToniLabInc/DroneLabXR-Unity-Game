@@ -1,128 +1,129 @@
 # DroneLabXR — Technical Documentation
 
 > **Work Package Deliverable — Serious Game Development**
-> Unity 6.3 LTS (6000.3.20f1) · Meta Quest 3S · XR Interaction Toolkit
+> Unity 6.3 LTS (6000.3.20f1) · Meta Quest 3S · XR Interaction Toolkit (3.3.1)
 
 ---
 
 ## Table of Contents
 
-- [DroneLabXR — Technical Documentation](#dronelabxr--technical-documentation)
-  - [Table of Contents](#table-of-contents)
-  - [1. Project Overview](#1-project-overview)
-    - [Key Features](#key-features)
-  - [2. System Architecture](#2-system-architecture)
-    - [Data Flow](#data-flow)
-  - [3. Technology Stack](#3-technology-stack)
-  - [4. Scene Structure \& Navigation](#4-scene-structure--navigation)
-  - [5. Core Systems](#5-core-systems)
-    - [5.1 Game Manager](#51-game-manager)
-    - [5.2 Drone Controller — Flight Physics](#52-drone-controller--flight-physics)
-      - [Input Mapping](#input-mapping)
-      - [Physics Parameters](#physics-parameters)
-      - [Physics Application (FixedUpdate)](#physics-application-fixedupdate)
-    - [5.3 Drone Border Control](#53-drone-border-control)
-    - [5.4 Drone Engine Audio](#54-drone-engine-audio)
-    - [5.5 Camera Systems](#55-camera-systems)
-      - [DroneFollow.cs — Third-Person Camera](#dronefollowcs--third-person-camera)
-      - [StreamCamera.cs — Video Streaming Camera](#streamcameracs--video-streaming-camera)
-    - [5.6 XR Systems](#56-xr-systems)
-      - [WristChatSetup.cs](#wristchatsetupcs)
-      - [XRCleanup.cs](#xrcleanupcs)
-  - [6. Menu \& UI Systems](#6-menu--ui-systems)
-    - [MainMenu.cs](#mainmenucs)
-    - [VR Button Systems](#vr-button-systems)
-  - [7. Mission Design \& Game Logic](#7-mission-design--game-logic)
-    - [7.1 Mission 1 — Basic Flight Training](#71-mission-1--basic-flight-training)
-      - [Mission 1 — Basic Flight Training Scripts](#mission-1--basic-flight-training-scripts)
-      - [Mission 1 — Basic Flight Training Game Flow](#mission-1--basic-flight-training-game-flow)
-      - [Ring Checkpoint Logic](#ring-checkpoint-logic)
-      - [Hover Checkpoint Logic](#hover-checkpoint-logic)
-      - [Mission 1 — Basic Flight Training Grading Formula](#mission-1--basic-flight-training-grading-formula)
-    - [7.2 Mission 2 — Surveillance \& Follow](#72-mission-2--surveillance--follow)
-      - [Mission 2 — Surveillance \& Follow Scripts](#mission-2--surveillance--follow-scripts)
-      - [Mission 2 — Surveillance \& Follow Game Flow](#mission-2--surveillance--follow-game-flow)
-      - [Enemy Drone AI](#enemy-drone-ai)
-      - [Tracking Logic](#tracking-logic)
-      - [First-Person View](#first-person-view)
-      - [Mission 2 — Surveillance \& Follow Grading Formula](#mission-2--surveillance--follow-grading-formula)
-    - [7.3 Mission 3 — Autonomous Flight Planning](#73-mission-3--autonomous-flight-planning)
-      - [Mission 3 — Autonomous Flight Planning Scripts](#mission-3--autonomous-flight-planning-scripts)
-      - [Mission 3 — Autonomous Flight Planning Game Flow](#mission-3--autonomous-flight-planning-game-flow)
-      - [Map-to-World Coordinate Conversion](#map-to-world-coordinate-conversion)
-      - [Waypoint Placement](#waypoint-placement)
-      - [Autonomous Flight Execution](#autonomous-flight-execution)
-      - [Live Drone Tracking on Minimap](#live-drone-tracking-on-minimap)
-      - [Mission 3 — Autonomous Flight Planning Grading Formula](#mission-3--autonomous-flight-planning-grading-formula)
-      - [Mission 3 — Autonomous Flight Planning Telemetry Keys](#mission-3--autonomous-flight-planning-telemetry-keys)
-    - [7.4 Mission 4 — Theory \& Regulations Quiz](#74-mission-4--theory--regulations-quiz)
-      - [Mission 4 — Theory \& Regulations Quiz Scripts](#mission-4--theory--regulations-quiz-scripts)
-      - [Data Structure](#data-structure)
-      - [Mission 4 — Theory \& Regulations Quiz Game Flow](#mission-4--theory--regulations-quiz-game-flow)
-      - [Mission 4 — Theory \& Regulations Quiz Grading Formula](#mission-4--theory--regulations-quiz-grading-formula)
-    - [7.5 Mission 5 — Swarm Operations \& Emergency Management](#75-mission-5--swarm-operations--emergency-management)
-      - [Mission 5 — Swarm Operations \& Emergency Management Scripts](#mission-5--swarm-operations--emergency-management-scripts)
-      - [Drone State Machine](#drone-state-machine)
-      - [Mission 5 — Swarm Operations \& Emergency Management Game Flow](#mission-5--swarm-operations--emergency-management-game-flow)
-      - [Sector Assignment](#sector-assignment)
-      - [Swarm Pipeline Phases](#swarm-pipeline-phases)
-      - [Emergency System](#emergency-system)
-      - [UI Feedback States](#ui-feedback-states)
-      - [Mission 5 — Swarm Operations \& Emergency Management Grading Formula](#mission-5--swarm-operations--emergency-management-grading-formula)
-      - [Mission 5 — Swarm Operations \& Emergency Management Telemetry Keys](#mission-5--swarm-operations--emergency-management-telemetry-keys)
-  - [8. Network Architecture](#8-network-architecture)
-    - [8.1 Network Configuration](#81-network-configuration)
-    - [8.2 Authentication](#82-authentication)
-    - [8.3 Session Management](#83-session-management)
-      - [Create Session](#create-session)
-      - [End Session](#end-session)
-    - [8.4 Real-Time Chat](#84-real-time-chat)
-      - [Send Message](#send-message)
-      - [Receive Message](#receive-message)
-    - [8.5 Video Streaming (WebRTC WHIP)](#85-video-streaming-webrtc-whip)
-      - [Protocol Flow](#protocol-flow)
-  - [9. Learning Analytics — xAPI Statements](#9-learning-analytics--xapi-statements)
-    - [Statement Structure](#statement-structure)
-    - [Complete xAPI Statement Catalog](#complete-xapi-statement-catalog)
-    - [xAPI Verb Reference](#xapi-verb-reference)
-  - [10. Telemetry System](#10-telemetry-system)
-    - [Configuration](#configuration)
-    - [Endpoint](#endpoint)
-    - [Telemetry Keys by Provider](#telemetry-keys-by-provider)
-      - [AutonomousFlightController (Mission 3)](#autonomousflightcontroller-mission-3)
-      - [SwarmManager (Mission 5)](#swarmmanager-mission-5)
-  - [11. Grading Summary](#11-grading-summary)
-  - [12. Script Reference](#12-script-reference)
-    - [Directory Structure](#directory-structure)
-    - [API Endpoint Summary](#api-endpoint-summary)
-  - [13. Project Setup \& Build Configuration](#13-project-setup--build-configuration)
-    - [13.1 Unity Version Requirements](#131-unity-version-requirements)
-    - [13.2 Required Packages](#132-required-packages)
-    - [13.3 Player Settings (Meta Quest Target)](#133-player-settings-meta-quest-target)
-  - [14. Deployment Pipeline (Meta Quest 3S)](#14-deployment-pipeline-meta-quest-3s)
-    - [Step 1: One-Time Bridge Setup](#step-1-one-time-bridge-setup)
-    - [Step 2: First-Time Connection Check](#step-2-first-time-connection-check)
-    - [Step 3: Deployment Script](#step-3-deployment-script)
-    - [The Deployment Workflow](#the-deployment-workflow)
+- [1. Project Overview](#1-project-overview)
+  - [Key Features](#key-features)
+- [2. System Architecture](#2-system-architecture)
+  - [Data Flow](#data-flow)
+- [3. Technology Stack](#3-technology-stack)
+- [4. Scene Structure and Navigation](#4-scene-structure-and-navigation)
+- [5. Core Systems](#5-core-systems)
+  - [5.1 Game Manager](#51-game-manager)
+  - [5.2 Drone Controller - Flight Physics](#52-drone-controller---flight-physics)
+    - [Input Processing and Multi-Platform Controls](#input-processing-and-multi-platform-controls)
+    - [Physics Parameters](#physics-parameters)
+    - [Physics Application (FixedUpdate)](#physics-application-fixedupdate)
+    - [Flight Arming and Pre-Flight Lockdown](#flight-arming-and-pre-flight-lockdown)
+    - [Collision Detection and Tactile Haptics](#collision-detection-and-tactile-haptics)
+  - [5.3 Drone Border Control](#53-drone-border-control)
+  - [5.4 Drone Engine Audio](#54-drone-engine-audio)
+  - [5.5 Camera Systems](#55-camera-systems)
+    - [DroneFollow.cs - Third-Person Camera](#dronefollowcs---third-person-camera)
+    - [StreamCamera - Live Stream Camera (VideoStreamManager)](#streamcamera---live-stream-camera-videostreammanager)
+  - [5.6 VR and XR Subsystems](#56-vr-and-xr-subsystems)
+    - [VRMissionBriefing.cs - Universal VR Pre-Flight Briefing](#vrmissionbriefingcs---universal-vr-pre-flight-briefing)
+    - [VRHapticFeedback.cs - Universal Tactile Feedback](#vrhapticfeedbackcs---universal-tactile-feedback)
+    - [VRScreenFader.cs - Persistent VR Screen Fader](#vrscreenfadercs---persistent-vr-screen-fader)
+    - [XRPerformanceOptimizer.cs - Quest 3S Performance Optimizer](#xrperformanceoptimizercs---quest-3s-performance-optimizer)
+    - [WristChatSetup.cs - Wrist-Mounted Communications](#wristchatsetupcs---wrist-mounted-communications)
+    - [XRCleanup.cs - Scene Transition Cleanup](#xrcleanupcs---scene-transition-cleanup)
+- [6. Menu and UI Systems](#6-menu-and-ui-systems)
+  - [MainMenu.cs - Mission Selection Hub](#mainmenucs---mission-selection-hub)
+  - [VRLoginManager.cs and AuthManager.cs - Authentication UI](#vrloginmanagercs-and-authmanagercs---authentication-ui)
+  - [Tactile 3D Button Systems](#tactile-3d-button-systems)
+- [7. Mission Design and Game Logic](#7-mission-design-and-game-logic)
+  - [7.1 Mission 1 - Basic Flight Training](#71-mission-1---basic-flight-training)
+    - [Mission 1 Scripts](#mission-1-scripts)
+    - [Sky Beacon Navigation System](#sky-beacon-navigation-system)
+    - [Ring Checkpoint Logic](#ring-checkpoint-logic)
+    - [Hover Checkpoint Logic](#hover-checkpoint-logic)
+    - [Mission 1 Grading Formula](#mission-1-grading-formula)
+  - [7.2 Mission 2 - Surveillance and Follow](#72-mission-2---surveillance-and-follow)
+    - [Mission 2 Scripts](#mission-2-scripts)
+    - [Advanced VR Comfort and Cockpit Flight Camera (VRDroneFPV.cs)](#advanced-vr-comfort-and-cockpit-flight-camera-vrdronefpvcs)
+    - [Enemy Drone AI Pathing](#enemy-drone-ai-pathing)
+    - [Target Proximity Tracking and In-Place Reset](#target-proximity-tracking-and-in-place-reset)
+    - [Mission 2 Grading Formula](#mission-2-grading-formula)
+  - [7.3 Mission 3 - Autonomous Flight Planning](#73-mission-3---autonomous-flight-planning)
+    - [Mission 3 Scripts](#mission-3-scripts)
+    - [Minimap Table and Coordinate Transformation](#minimap-table-and-coordinate-transformation)
+    - [Grid Snapping and Ghost Marker Placement](#grid-snapping-and-ghost-marker-placement)
+    - [Autonomous Flight Execution](#autonomous-flight-execution)
+    - [Mission 3 Grading Formula](#mission-3-grading-formula)
+    - [Mission 3 Telemetry Keys](#mission-3-telemetry-keys)
+  - [7.4 Mission 4 - Theory and Regulations Quiz](#74-mission-4---theory-and-regulations-quiz)
+    - [Mission 4 Scripts](#mission-4-scripts)
+    - [Data Model and Quiz Flow](#data-model-and-quiz-flow)
+    - [Answer Validation, Feedback and Review Window](#answer-validation-feedback-and-review-window)
+    - [Mission 4 Grading Formula](#mission-4-grading-formula)
+  - [7.5 Mission 5 - Swarm Operations and Emergency Management](#75-mission-5---swarm-operations-and-emergency-management)
+    - [Mission 5 Scripts](#mission-5-scripts)
+    - [Swarm Drone State Machine](#swarm-drone-state-machine)
+    - [Sector Assignment and Synchronized 4-Phase Pipeline](#sector-assignment-and-synchronized-4-phase-pipeline)
+    - [Critical Battery Emergency System](#critical-battery-emergency-system)
+    - [Mission 5 Grading Formula](#mission-5-grading-formula)
+    - [Mission 5 Telemetry Keys](#mission-5-telemetry-keys)
+- [8. Network Architecture](#8-network-architecture)
+  - [8.1 Network Configuration](#81-network-configuration)
+  - [8.2 Authentication (AuthManager.cs)](#82-authentication-authmanagercs)
+  - [8.3 Session Management (SessionManager.cs)](#83-session-management-sessionmanagercs)
+    - [Create Learning Session](#create-learning-session)
+    - [End Session and Submit Grade](#end-session-and-submit-grade)
+  - [8.4 Real-Time Chat (ChatManager.cs)](#84-real-time-chat-chatmanagercs)
+  - [8.5 Video Streaming via WebRTC WHIP (VideoStreamManager.cs)](#85-video-streaming-via-webrtc-whip-videostreammanagercs)
+- [9. Learning Analytics - xAPI Statements](#9-learning-analytics---xapi-statements)
+  - [Statement Structure](#statement-structure)
+  - [Complete xAPI Statement Catalog](#complete-xapi-statement-catalog)
+  - [xAPI Verb Reference](#xapi-verb-reference)
+- [10. Telemetry System](#10-telemetry-system)
+  - [WebSocket Connection and Protocol](#websocket-connection-and-protocol)
+  - [Sub-Millisecond Background RTT Ping/Pong Loop (KPI1)](#sub-millisecond-background-rtt-pingpong-loop-kpi1)
+  - [Telemetry Frame Structure (1 Hz)](#telemetry-frame-structure-1-hz)
+  - [Telemetry Keys by Mission Provider](#telemetry-keys-by-mission-provider)
+    - [AutonomousFlightController (Mission 3)](#autonomousflightcontroller-mission-3)
+    - [SwarmManager (Mission 5)](#swarmmanager-mission-5)
+- [11. Grading Summary](#11-grading-summary)
+- [12. Script Reference](#12-script-reference)
+  - [Directory Structure](#directory-structure)
+  - [API Endpoint and Service Port Reference](#api-endpoint-and-service-port-reference)
+- [13. Project Setup and Build Configuration](#13-project-setup-and-build-configuration)
+  - [13.1 Unity Version Requirements](#131-unity-version-requirements)
+  - [13.2 Required Packages](#132-required-packages)
+  - [13.3 Player Settings (Meta Quest Target)](#133-player-settings-meta-quest-target)
+- [14. Deployment Pipeline (Meta Quest 3S)](#14-deployment-pipeline-meta-quest-3s)
+  - [Step 1: One-Time Bridge Setup](#step-1-one-time-bridge-setup)
+  - [Step 2: First-Time Connection Check](#step-2-first-time-connection-check)
+  - [Step 3: Deployment Script](#step-3-deployment-script)
+  - [The Deployment Workflow](#the-deployment-workflow)
+
+---
 
 ## 1. Project Overview
 
-**DroneLabXR** is a Virtual Reality serious game designed for drone pilot training. Built in Unity 6 and targeting the Meta Quest 3S headset, it provides an immersive learning environment where trainees progress through five increasingly complex missions — from basic flight controls to multi-drone swarm coordination.
+**DroneLabXR** is an enterprise-grade Virtual Reality serious game engineered for professional unmanned aerial vehicle (UAV) flight training. Built on Unity 6 and targeted specifically for the standalone Meta Quest 3S headset, the simulation immerses trainees across five progressive curriculum modules — ranging from fundamental manual flight aerodynamics to autonomous mission planning, theoretical aviation regulations, and multi-UAV swarm emergency coordination.
 
-The game integrates with a backend learning analytics stack to track learner progress through the **Experience API (xAPI)** standard, real-time telemetry streaming, WebRTC-based video streaming, and live instructor chat — enabling educators to observe, grade, and communicate with learners in real-time through a companion web dashboard.
+The simulation interfaces directly with a dedicated backend learning analytics infrastructure (`dlxrapitest` at `100.111.91.101`). Learning events are recorded as standardized **Experience API (xAPI 1.0.3)** statements, flight telemetry is streamed via low-latency WebSockets with sub-millisecond round-trip time (RTT) tracking, first-person video is broadcasted via WebRTC WHIP, and bidirectional text communications operate through Socket.IO — providing instructors with live observation, telemetry analysis, and remote grading through a companion web dashboard.
 
 ### Key Features
 
-| Feature                      | Description                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| **5 Progressive Missions**   | Basic flight → Follow surveillance → Autonomous planning → Theory quiz → Swarm ops |
-| **Realistic Flight Physics** | Rigidbody-based drone simulation with throttle, pitch, roll, and yaw               |
-| **xAPI Learning Analytics**  | All learning events sent as standardized xAPI statements                           |
-| **Real-Time Telemetry**      | Drone position, velocity, battery, and mission state streamed to backend           |
-| **WebRTC Video Streaming**   | Live 720p drone camera feed viewable on the instructor dashboard                   |
-| **WebSocket Chat**           | Real-time text communication between trainee (VR) and instructor (dashboard)       |
-| **Dynamic Grading**          | Per-mission grading algorithms with automatic grade submission                     |
-| **VR-Native UI**             | 3D buttons, wrist-mounted chat, virtual keyboard integration                       |
+| Feature | Technical Implementation | Pedagogical Purpose |
+| :--- | :--- | :--- |
+| **5 Progressive Missions** | Basic Flight → Pursuit Surveillance → Autonomous Planning → Regulations Quiz → Swarm Coordination | Step-by-step pilot certification curriculum |
+| **Realistic Flight Physics** | Rigidbody physics with tilt force vectors, aerodynamic drag, and cosine tilt compensation | Authentic multirotor flight dynamics training |
+| **VR Pre-Flight Briefing** | Universal holographic briefing card (`VRMissionBriefing.cs`) anchored in 3D space with pre-flight simulation freeze | Clarifies mission objectives, controls, and grading before flight |
+| **Comfort \& Anti-Nausea** | Horizon stabilization, dynamic FOV vignette tunneling, visual rest reticle, and persistent screen fader | Eliminates VR simulator sickness during rapid flight maneuvers |
+| **Tactile Haptic Feedback** | Universal OpenXR haptics (`VRHapticFeedback.cs`) for clicks, checkpoints, collisions, warnings, and alerts | Tactile physical reinforcement for pilot situational awareness |
+| **xAPI Learning Analytics** | Automatic xAPI 1.0.3 statement emission to the FastAPI LRS endpoint (`:18000/xapi/statements`) | Standardized learning analytics and competency tracking |
+| **Real-Time Telemetry** | Low-overhead WebSocket telemetry at 1 Hz with background RTT ping-pong monitoring | Real-time flight telemetry logging and KPI tracking |
+| **WebRTC Video Streaming** | Hardware-optimized 720p 30fps WHIP stream to MediaMTX (`:18889`) with UDP media transport | Real-time cockpit observation on instructor dashboard |
+| **Socket.IO Real-Time Chat** | Bidirectional Socket.IO v4 communication (`:15000`) displayed on a wrist-mounted HUD | Hands-free trainee-to-instructor mission communication |
+| **Automated Dynamic Grading** | Per-mission mathematical grading algorithms submitted directly via REST (`PATCH /api/sessions/{id}`) | Objective scoring based on precision, tracking, and response time |
 
 ---
 
@@ -130,95 +131,116 @@ The game integrates with a backend learning analytics stack to track learner pro
 
 ```mermaid
 graph TB
-    subgraph VR["Meta Quest 3S (Unity)"]
+    subgraph VR["Meta Quest 3S Standalone Client (Unity 6.3)"]
         GM[GameManager]
         DC[DroneController]
-        MM[Mission Managers]
-        NM[Network Managers]
+        MB[VRMissionBriefing]
+        HF[VRHapticFeedback]
+        SF[VRScreenFader]
+        PO[XRPerformanceOptimizer]
+        MM[Mission 1-5 Managers]
+        
+        subgraph NetClient["Network Client Subsystems"]
+            AUTH[AuthManager & VRLoginManager]
+            SESS[SessionManager]
+            TEL[TelemetryManager]
+            VSM[VideoStreamManager]
+            CHAT[ChatManager]
+            XAPI[xAPIManager]
+        end
     end
 
-    subgraph Backend["Backend Server (Node.js)"]
-        API[REST API :3000]
-        WS[WebSocket :3000]
-        LRS[Learning Record Store]
+    subgraph Server["Dedicated Backend Host (dlxrapitest: 100.111.91.101)"]
+        API["FastAPI REST & Sessions (:18000)"]
+        WS_TEL["WebSocket Telemetry & RTT Ping (:18000)"]
+        LRS["xAPI Statement Sink (:18000)"]
+        SIO["Socket.IO v4 Chat Server (:15000)"]
+        MTX["MediaMTX WebRTC Server (:18889, UDP :18189)"]
+        MOODLE["Moodle LMS Portal (:18080)"]
     end
 
-    subgraph Media["MediaMTX"]
-        WHIP[WHIP Ingest :8889]
-        WHEP[WHEP Playback :8889]
+    subgraph Web["Instructor Station"]
+        DASH["React Instructor Dashboard (:3001)"]
     end
 
-    subgraph Dashboard["Web Dashboard (React)"]
-        DASH[Instructor Dashboard :3001]
-    end
-
-    NM -->|POST /api/auth/login| API
-    NM -->|POST /api/sessions| API
-    NM -->|PUT /api/sessions/:id/end| API
-    NM -->|POST /api/telemetry| API
-    NM -->|POST /data/xAPI/statements| LRS
-    NM -->|WebSocket| WS
-    NM -->|WHIP SDP| WHIP
-    DASH -->|WHEP SDP| WHEP
-    DASH -->|REST + WS| API
+    AUTH -->|POST /auth/login| API
+    SESS -->|POST /api/sessions| API
+    SESS -->|PATCH /api/sessions/:id| API
+    TEL -->|ws://...:18000/ws/telemetry| WS_TEL
+    XAPI -->|POST /xapi/statements| LRS
+    CHAT -->|Socket.IO v4| SIO
+    VSM -->|POST /{roomKey}/whip| MTX
+    
+    DASH -->|REST API & Telemetry| API
+    DASH -->|WHEP Video Playback| MTX
+    DASH -->|Chat Comms| SIO
 ```
 
 ### Data Flow
 
-1. **Login:** Unity client authenticates via REST API → receives JWT token.
-2. **Session Start:** Client creates a learning session with the mission ID.
-3. **During Mission:** Telemetry, xAPI statements, and video stream are sent continuously.
-4. **Chat:** Bidirectional WebSocket messages between trainee and instructor.
-5. **Mission End:** Final grade is submitted, session is closed, user returns to menu.
+1. **Authentication:** Trainee authenticates via `AuthManager` / `VRLoginManager` (`POST :18000/auth/login`) using Moodle student credentials, receiving a Bearer JWT token, user ID, display name, and learner email.
+2. **Session Creation:** Upon entering any mission scene, `SessionManager` dispatches `POST :18000/api/sessions` with device telemetry metadata (`Quest 3S`, app version `1.4.0`), receiving a session UUID. A synchronized room key is established: `RoomKey = "session_" + SessionId`.
+3. **Pre-Flight Briefing:** `VRMissionBriefing` automatically instantiates, freezing drone flight and enemy navigation, and displaying a holographic briefing card. The mission timer remains paused until the user confirms readiness.
+4. **Active Flight Simulation:**
+   - **Telemetry:** `TelemetryManager` maintains a background WebSocket connection, responding instantly to server ping probes (KPI1) and streaming 1 Hz drone spatial frames.
+   - **Video Streaming:** `VideoStreamManager` negotiates a WebRTC WHIP session with MediaMTX, broadcasting stabilized 720p 30fps video over UDP.
+   - **Communications:** `ChatManager` joins the session room over Socket.IO v4, routing instructor messages to the trainee's wrist display with haptic pulses.
+   - **Learning Analytics:** `xAPIManager` dispatches standardized statements to the LRS on every milestone.
+5. **Session Completion & Teardown:** Upon mission completion or abort, `GameManager` or the mission manager calculates the final score. `SessionManager` sends `PATCH :18000/api/sessions/{id}` with the grade and outcome (`completed`, `failed`, or `aborted`), cleans up network streams, and triggers `VRScreenFader` to fade to black before returning to the main menu.
 
 ---
 
 ## 3. Technology Stack
 
-| Component          | Technology             | Version                     |
-| ------------------ | ---------------------- | ---------------------       |
-| Game Engine        | Unity                  | 6000.3.20f1 (Unity 6.3 LTS) |
-| Target Platform    | Meta Quest 3S          | Android (standalone)        |
-| XR Framework       | XR Interaction Toolkit | Latest compatible           |
-| Input System       | Unity Input System     | New Input System            |
-| XR Utilities       | Unity XR Core Utils    | Latest compatible           |
-| Video Streaming    | Unity WebRTC           | WHIP protocol               |
-| Backend            | Node.js / Express      | —                           |
-| Media Server       | MediaMTX               | WHIP/WHEP                   |
-| Dashboard          | React                  | Port 3001                   |
-| Analytics Standard | Experience API (xAPI)  | 1.0.3                       |
+| Component | Technology | Version / Specification | Role in Architecture |
+| :--- | :--- | :--- | :--- |
+| **Game Engine** | Unity | 6000.3.20f1 (Unity 6.3 LTS) | Core simulation engine and rendering pipeline |
+| **Target Hardware** | Meta Quest 3S | Snapdragon XR2 Gen 2, Android ARM64 | Standalone head-mounted display deployment target |
+| **Render Pipeline** | Universal RP (URP) | 17.0.3 (Mobile RP Asset) | Single-pass instanced mobile forward rendering |
+| **XR Framework** | XR Interaction Toolkit | 3.3.1 | VR controller tracking, interactables, and input bindings |
+| **XR Runtime** | OpenXR Plugin | 1.17.0 (Oculus Touch Controller Profile) | Standardized hardware abstraction layer |
+| **Input System** | Unity Input System | 1.13.1 | Action-based input handling with keyboard/gamepad fallbacks |
+| **Video Streaming** | Unity WebRTC | 3.0.0 (WHIP protocol) | Hardware-accelerated H.264 camera stream publishing |
+| **Media Server** | MediaMTX | v1.x (Port 18889, Media UDP 18189) | Real-time WebRTC WHIP ingestion and WHEP dashboard relay |
+| **Chat Protocol** | Socket.IO Client for Unity | EngineIO v4, WebSocket transport | Bidirectional wrist-mounted text communications (Port 15000) |
+| **Backend Services** | FastAPI / Python | Port 18000 | REST API, session management, telemetry WS, and xAPI sink |
+| **LMS Integration** | Moodle | Port 18080 | Student credentials and course tracking |
+| **Web Dashboard** | React | Port 3001 | Instructor monitoring interface for live video and telemetry |
+| **Analytics Standard** | Experience API (xAPI) | 1.0.3 (ADL conformance) | Standardized learning activity statements |
 
 ---
 
-## 4. Scene Structure & Navigation
+## 4. Scene Structure and Navigation
 
-The game consists of 7 scenes with the following navigation flow:
+The game consists of 7 scenes arranged in a hub-and-spoke architecture:
 
 ```mermaid
 graph LR
-    Login["Login Scene"] -->|Successful Auth| Menu["Menu Scene"]
-    Menu -->|Mission 1| M1["Mission1 Scene"]
-    Menu -->|Mission 2| M2["Mission2 Scene"]
-    Menu -->|Mission 3| M3["Mission3 Scene"]
-    Menu -->|Mission 4| M4["Mission4 Scene"]
-    Menu -->|Mission 5| M5["Mission5 Scene"]
-    M1 -->|Grade Submit| Menu
-    M2 -->|Grade Submit| Menu
-    M3 -->|Grade Submit| Menu
-    M4 -->|Grade Submit| Menu
-    M5 -->|Grade Submit| Menu
-    Menu -->|Logout| Login
+    Login["Login Scene"] -->|Authentication Success| Menu["Menu Scene"]
+    Menu -->|Mission 1 Button| M1["Mission1 Scene"]
+    Menu -->|Mission 2 Button| M2["Mission2 Scene"]
+    Menu -->|Mission 3 Button| M3["Mission3 Scene"]
+    Menu -->|Mission 4 Button| M4["Mission4 Scene"]
+    Menu -->|Mission 5 Button| M5["Mission5 Scene"]
+    
+    M1 -->|Complete / Abort (Fade)| Menu
+    M2 -->|Complete / Abort (Fade)| Menu
+    M3 -->|Complete / Abort (Fade)| Menu
+    M4 -->|Complete / Abort (Fade)| Menu
+    M5 -->|Complete / Abort (Fade)| Menu
+    
+    Menu -->|B Button / Logout| Login
 ```
 
-| Scene      | Purpose                                                    |
-| ---------- | ---------------------------------------------------------- |
-| `Login`    | User authentication screen with VR keyboard                |
-| `Menu`     | Mission selection hub — 5 mission buttons + welcome text   |
-| `Mission1` | Basic flight training — ring & hover checkpoints           |
-| `Mission2` | Surveillance — follow enemy drone within range             |
-| `Mission3` | Autonomous flight — plan waypoints on minimap table        |
-| `Mission4` | Theory quiz — multiple-choice drone regulations            |
-| `Mission5` | Swarm coordination — 3-drone sector assignment + emergency |
+| Scene Name | Primary Script | Core Mechanics | Pedagogical Objective |
+| :--- | :--- | :--- | :--- |
+| `Login` | `VRLoginManager.cs` | 1-button dev login, virtual keyboard input, server configuration | Trainee authentication and JWT credential acquisition |
+| `Menu` | `MainMenu.cs` | 3D tactile buttons, screen fader transitions, remote hotkeys | Mission curriculum selection and orientation |
+| `Mission1` | `GameManager.cs` | Sky beacons, ring gates (`RingCheckpoint`), hover zones (`HoverCheckpoint`) | Throttle, pitch, roll, and hover altitude mastery |
+| `Mission2` | `FollowMissionManager.cs` | Target tracking, FPV cockpit camera (`VRDroneFPV`), in-place reset | Surveillance flight and high-speed target pursuit |
+| `Mission3` | `MapPlanner.cs` | Minimap table raycasting, grid snapping, autonomous flight execution | Waypoint planning and autonomous mission execution |
+| `Mission4` | `QuizManager.cs` | 3D multiple-choice quiz interface, haptic audio feedback | EASA/FAA drone regulations and aerodynamic theory |
+| `Mission5` | `SwarmManager.cs` | 3-drone sector assignment, synchronized pipeline, battery emergency | Multi-UAV coordination and emergency protocol execution |
 
 ---
 
@@ -228,81 +250,106 @@ graph LR
 
 **Script:** `GameManager.cs` · **Pattern:** Per-Scene Singleton
 
-The GameManager is instantiated once per mission scene. It manages scoring, time-based grading, and scene navigation. It does **not** use `DontDestroyOnLoad` — each mission scene creates its own instance.
+The `GameManager` manages scoring, grading, and mission lifecycle in scenes that do not require specialized mission coordinators (such as Mission 1). It does not persist across scenes via `DontDestroyOnLoad` — each scene instantiates its own dedicated instance.
 
-| Method                          | Description                                                                       |
-| -----------------------------   | -------------------------------------------------------------------------------   |
-| `AddPoint()`                    | Increments `currentScore`; triggers `LevelComplete()` when `maxScore` is reached  |
-| `CalculateGrade()`              | Computes final grade using score ratio and time penalty (see Mission 1 grading)   |
-| `LevelComplete()`               | Calculates grade, displays results, submits via `SessionManager`                  |
-| `GoToMainMenu(CallbackContext)` | Aborts the mission, calculates partial grade, and returns to menu                 |
+| Field / Method | Type / Signature | Description |
+| :--- | :--- | :--- |
+| `currentScore` | `int` | Number of objectives or checkpoints cleared |
+| `maxScore` | `int` (default: 10) | Target objective count required for mission completion |
+| `targetTimeInSeconds` | `float` (default: 60.0) | Standard completion time before time penalties apply |
+| `penaltyPerSecondOver` | `float` (default: 0.5) | Grade points deducted per second spent beyond target time |
+| `StartMissionTimer()` | `void` | Resets `missionStartTime` to the exact moment the briefing card is dismissed |
+| `AddPoint()` | `void` | Increments score, updating HUD and triggering `LevelComplete()` when `currentScore >= maxScore` |
+| `CalculateGrade()` | `float` | Evaluates final grade using score ratio and linear time penalties |
+| `LevelComplete()` | `void` | Triggers success haptics, updates HUD, and calls `SessionManager.EndSessionAndSubmitGrade` |
+| `ExitMission()` | `void` | Handles premature aborts via controller 'B' button or Escape, submitting partial credit |
 
 ```csharp
-// Singleton enforcement (per-scene, no DontDestroyOnLoad)
-void Awake() {
-    if (instance == null) instance = this;
-    else Destroy(gameObject);
+// Exact Mission 1 grading calculation in GameManager.cs
+private float CalculateGrade()
+{
+    float timeTaken = Time.time - missionStartTime;
+    float baseGrade = ((float)currentScore / maxScore) * 100f;
+    float secondsOver = Mathf.Max(0f, timeTaken - targetTimeInSeconds);
+    float timePenalty = secondsOver * penaltyPerSecondOver;
+    return Mathf.Clamp(baseGrade - timePenalty, 0f, 100f);
 }
 ```
 
 ---
 
-### 5.2 Drone Controller — Flight Physics
+### 5.2 Drone Controller - Flight Physics
 
 **Script:** `DroneController.cs`
 
-The drone uses Unity's Rigidbody physics engine with a tilt-based flight model. All forces are applied in `FixedUpdate` for deterministic physics. Smooth transitions use `Mathf.SmoothDamp` for responsive yet stable flight.
+`DroneController` implements a full 6-DOF multirotor flight model driven by Unity's `Rigidbody` physics engine. All aerodynamic forces and torques are evaluated inside `FixedUpdate` to ensure deterministic behavior regardless of display framerate.
 
-> [!NOTE]
-> `DroneController` does **not** implement `ITelemetryProvider`. It has no battery simulation and no telemetry reporting.
+#### Input Processing and Multi-Platform Controls
 
-#### Input Mapping
+The controller provides seamless multi-tier input arbitration:
 
-| Action             | VR Controller (Meta Quest) | Gamepad             |
-| ------------------ | -------------------------- | ------------------- |
-| Throttle Up/Down   | Left Stick ↑/↓             | Left Stick ↑/↓      |
-| Yaw Left/Right     | Left Stick ←/→             | Left Stick ←/→      |
-| Pitch Forward/Back | Right Stick ↑/↓            | Right Stick ↑/↓     |
-| Roll Left/Right    | Right Stick ←/→            | Right Stick ←/→     |
-| Toggle Input Mode  | —                          | Select / `G` key    |
+1. **VR Motion Controllers (Primary):** Thumbsticks read via `InputActionReference` bindings (`leftThumbstick`, `rightThumbstick`). If unassigned, direct OpenXR hardware feature polling (`UnityEngine.XR.CommonUsages.primary2DAxis`) acts as an immediate fallback.
+2. **Gamepad / Remote Lab Mode:** Standard USB/Bluetooth gamepad thumbsticks automatically take priority upon touch. When operating via Gamepad remotely (e.g. headset resting on a lab workbench), `LateUpdate` smoothly transitions the XR camera rig behind the drone into a third-person chase camera.
+3. **Keyboard Fallback:** WASD keys (Throttle & Yaw) and Arrow keys (Pitch & Roll) allow seamless PC playtesting.
+4. **Input Mode Toggling:** Mode toggle between VR and Gamepad is triggered via Keyboard 'G' or Gamepad Select button.
 
-Input mode can be toggled at runtime between VR controllers and Gamepad via the `G` key or the gamepad Select button.
+| Flight Channel | VR Controller Input | Gamepad Input | Keyboard Input | Aerodynamic Effect |
+| :--- | :--- | :--- | :--- | :--- |
+| **Throttle** | Left Thumbstick ↑ / ↓ | Left Thumbstick ↑ / ↓ | W / S | Vertical lift force along drone local Y-axis |
+| **Yaw** | Left Thumbstick ← / → | Left Thumbstick ← / → | D / A | Angular rotation around world Y-axis |
+| **Pitch** | Right Thumbstick ↑ / ↓ | Right Thumbstick ↑ / ↓ | Up / Down | Forward / backward tilt and lateral translation |
+| **Roll** | Right Thumbstick ← / → | Right Thumbstick ← / → | Right / Left | Left / right bank tilt and lateral strafing |
 
 #### Physics Parameters
 
-| Parameter                  | Default | Description                                    |
-| -------------------------- | ------- | ---------------------------------------------- |
-| `maxThrust`                | 20.0    | Maximum upward thrust (m/s²)                   |
-| `hoverThrust`              | 9.81    | Thrust to counteract gravity (m/s²)            |
-| `thrustResponseTime`       | 0.1     | SmoothDamp time for thrust transitions (s)     |
-| `maxTiltAngle`             | 45.0    | Maximum pitch/roll angle (degrees)             |
-| `tiltResponseTime`         | 0.05    | SmoothDamp time for tilt transitions (s)       |
-| `lateralForceMultiplier`   | 30.0    | Force multiplier for tilt-based movement       |
-| `yawSpeed`                 | 90.0    | Yaw rotation speed (degrees/s)                 |
-| `yawResponseTime`          | 0.25    | SmoothDamp time for yaw transitions (s)        |
-| `linearDragCoefficient`    | 1.0     | Linear drag applied each physics step          |
-| `angularDragCoefficient`   | 3.0     | Angular drag applied each physics step         |
-| `inputDeadzone`            | 0.2     | Minimum stick input to register                |
+| Parameter | Default | Units | Aerodynamic Role |
+| :--- | :--- | :--- | :--- |
+| `mass` | 1.0 | kg | Rigidbody inertial mass |
+| `hoverThrust` | 9.81 | $\text{m/s}^2$ | Upward acceleration required to counteract Earth gravity ($1g$) |
+| `maxThrust` | 20.0 | $\text{m/s}^2$ | Peak vertical thrust output at 100% throttle stick deflection |
+| `thrustResponseTime` | 0.10 | s | `SmoothDamp` transition latency for motor spool-up |
+| `maxTiltAngle` | 45.0 | degrees | Maximum flight controller pitch and roll angle limit |
+| `tiltResponseTime` | 0.05 | s | `SmoothDamp` latency for attitude changes |
+| `lateralForceMultiplier` | 30.0 | $\text{N}$ | Aerodynamic translation force generated by pitch/roll tilt |
+| `yawSpeed` | 90.0 | $\text{deg/s}$ | Maximum yaw rate |
+| `yawResponseTime` | 0.25 | s | `SmoothDamp` damping time for yaw rotation |
+| `linearDragCoefficient` | 1.0 | — | Aerodynamic air resistance damping linear velocity |
+| `angularDragCoefficient` | 3.0 | — | Aerodynamic air resistance damping rotational velocity |
+| `inputDeadzone` | 0.20 | — | Central stick deadband to prevent analog drift |
 
 #### Physics Application (FixedUpdate)
 
-The flight model runs five steps each `FixedUpdate`:
+Every physics step executes five sequential stages:
 
-``` text
-1. ApplyThrust()        → Vertical lift with tilt compensation (cos correction)
-                          rb.AddForce(up * thrust * tiltCompensation, Acceleration)
-2. ApplyTiltForces()    → Lateral movement from pitch/roll tilt angles
-                          rb.AddRelativeForce(forward * pitchForce, Acceleration)
-                          rb.AddRelativeForce(right * rollForce, Acceleration)
-3. ApplyRotation()      → Yaw via SmoothDamp (no torque, direct rotation)
-4. ApplyDrag()          → Linear: -velocity * linearDragCoefficient
-                          Angular: -angularVelocity * angularDragCoefficient
-5. UpdateVisualRotation() → Slerp to target Euler(pitch, yaw, roll)
+1. **`ApplyThrust()`:** Evaluates target motor thrust via `Mathf.SmoothDamp`. To eliminate altitude drop when tilting into high-speed lateral flight, **cosine tilt compensation** divides target thrust by the cosine of the tilt angles:
+   $$\text{tiltCompensation} = \frac{1}{\max(\cos(\theta_{\text{pitch}}) \times \cos(\theta_{\text{roll}}),\; 0.5)}$$
+   $$\vec{F}_{\text{thrust}} = \vec{\text{up}} \times \text{currentThrust} \times \text{tiltCompensation}$$
+2. **`ApplyTiltForces()`:** Calculates lateral aerodynamic translation forces from current pitch and roll deviations:
+   $$\vec{F}_{\text{pitch}} = \vec{\text{forward}} \times \left( \frac{\theta_{\text{pitch}}}{\theta_{\text{max}}} \times \text{lateralForceMultiplier} \right)$$
+   $$\vec{F}_{\text{roll}} = \vec{\text{right}} \times \left( -\frac{\theta_{\text{roll}}}{\theta_{\text{max}}} \times \text{lateralForceMultiplier} \right)$$
+3. **`ApplyRotation()`:** Smoothly damps heading toward `targetYaw` without erratic torque spikes.
+4. **`ApplyDrag()`:** Simulates atmospheric drag forces directly opposing velocity and angular velocity:
+   $$\vec{F}_{\text{drag}} = -\vec{v} \times \text{linearDragCoefficient}$$
+   $$\vec{\tau}_{\text{drag}} = -\vec{\omega} \times \text{angularDragCoefficient}$$
+5. **`UpdateVisualRotation()`:** Interpolates the drone model's physical rotation to matching tilt angles via `Quaternion.Slerp`.
+
+#### Flight Arming and Pre-Flight Lockdown
+
+`DroneController` exposes `isFlightEnabled` and `SetFlightEnabled(bool enabled)`:
+- When set to `false` during the pre-flight briefing, all stick inputs are ignored, thrust is locked to `hoverThrust`, and linear/angular velocities are zeroed out.
+- When confirmed by the trainee, flight is instantly armed.
+
+#### Collision Detection and Tactile Haptics
+
+`OnCollisionEnter` evaluates impact force against obstacles:
+```csharp
+float impactForce = collision.relativeVelocity.magnitude;
+float hapticStrength = Mathf.Clamp01(impactForce / 6f);
+if (hapticStrength > 0.08f)
+{
+    VRHapticFeedback.TriggerBoth(hapticStrength, 0.10f);
+}
 ```
-
-**Tilt Compensation:** When the drone tilts, the vertical component of thrust decreases. The code divides thrust by `cos(pitch) × cos(roll)` (clamped to 0.5 minimum) to maintain constant altitude during lateral movement.
-
-**Speed Limiting:** There is no hard velocity clamp (`maxSpeed`). Instead, `linearDragCoefficient` provides natural speed limiting through opposing drag forces.
 
 ---
 
@@ -310,18 +357,15 @@ The flight model runs five steps each `FixedUpdate`:
 
 **Script:** `DroneBorderControl.cs`
 
-Prevents the drone from flying out of the mission area using invisible boundaries.
+Constrains drone operations within safe geofenced training boundaries.
 
-| Parameter     | Default       | Description                       |
-| ------------- | ------------- | --------------------------------- |
-| `minBounds`   | (-50, 0, -50) | Minimum XYZ boundary              |
-| `maxBounds`   | (50, 50, 50)  | Maximum XYZ boundary              |
-| `bounceForce` | 5.0           | Inward push force on boundary hit |
+| Parameter | Default | Description |
+| :--- | :--- | :--- |
+| `minBounds` | $(-50, 0, -50)$ | Minimum allowable XYZ coordinates |
+| `maxBounds` | $(50, 50, 50)$ | Maximum allowable XYZ coordinates |
+| `bounceForce` | 5.0 | Inward impulse force applied upon perimeter contact |
 
-**Logic:** Each `FixedUpdate`, if the drone exceeds any axis bound, its position is clamped, velocity on that axis is zeroed, and a bounce force pushes it back inward.
-
-> [!NOTE]
-> Mission 2 uses `DroneBorderControlMission2.cs` with larger bounds: (-100, 0, -100) to (100, 50, 100).
+**Geofence Enforcement:** Every `FixedUpdate`, if any axis coordinate exceeds limits, position is clamped, velocity along that axis is arrested, and an inward impulse force pushes the aircraft back toward the center of the training volume.
 
 ---
 
@@ -329,471 +373,398 @@ Prevents the drone from flying out of the mission area using invisible boundarie
 
 **Script:** `DroneEngineAudio.cs`
 
-Dynamically adjusts the engine audio pitch based on throttle level:
+Features a sophisticated dual-blended acoustic motor model configured for full 3D spatialization in VR:
 
-``` csharp
-throttlePercent = throttle / maxThrottle
-audioSource.pitch = Lerp(minPitch, maxPitch, throttlePercent)
-```
+$$\text{engineLoad} = \frac{\text{throttleFactor} \times 0.65 + \text{speedFactor} \times 0.35}{1.0}$$
 
-| Parameter  | Default |
-| ---------- | ------- |
-| `minPitch` | 0.4     |
-| `maxPitch` | 1.5     |
-
-Audio plays when throttle > 0 and stops when throttle returns to 0.
+- **Throttle Weight (0.65):** Reads `DroneController.MotorLoadRatio`, producing instant high-frequency propeller whine the moment the pilot punches the throttle stick.
+- **Velocity Weight (0.35):** Scales with physical airspeed (`rb.linearVelocity.magnitude / 18.0`), sustaining high-speed flyby acoustics.
+- **Pitch & Volume Interpolation:** Pitch smoothly shifts between `idlePitch` (0.75) and `maxPitch` (1.95) at `pitchSmoothSpeed` (8.0). Volume shifts between `minVolume` (0.35) and `maxVolume` (0.85) at `volumeSmoothSpeed` (6.0).
+- **VR 3D Spatial Audio:** `spatialBlend = 1.0` (100% 3D spatialized), `spatialize = true`, Logarithmic rolloff ($1.5\text{m}$ min, $50\text{m}$ max distance), and realistic Doppler shift (`dopplerLevel = 1.0`). Loops continuously with realistic idle motor humming.
 
 ---
 
 ### 5.5 Camera Systems
 
-Two camera scripts exist under `Assets/Scripts/Cameras/`:
+#### DroneFollow.cs - Third-Person Stream Camera
 
-#### DroneFollow.cs — Third-Person Camera
+Attached to the dedicated stream camera (`StreamCamera`), providing stable, non-rotating third-person tracking for the WebRTC broadcast feed:
 
-Follows the drone with smooth interpolation for the player's view.
+$$\vec{P}_{\text{target}} = \vec{P}_{\text{drone}} + \vec{O}_{\text{worldOffset}}$$
+$$\vec{P}_{\text{cam}} = \text{Lerp}(\vec{P}_{\text{cam}}, \vec{P}_{\text{target}}, \text{followSpeed} \times \Delta t)$$
 
-``` csharp
-desiredPosition = target.position + target.rotation × offset
-camera.position = Lerp(camera.position, desiredPosition, smoothSpeed)
-camera.LookAt(target)
-```
+- **Rotation Locking (`lockRotation = true`):** The camera orientation is strictly locked to prevent disorienting camera spinning and orbiting when the drone pitches, rolls, or yaws.
+- **Initial Yaw Alignment (`alignWithInitialDroneYaw = true`):** Aligns the camera's fixed world offset and view angle with the starting heading of the drone at mission launch, keeping the drone centered and framed.
+- **Hierarchy Decoupling:** Automatically detaches from any parent GameObject in `Awake()` so physics collisions and drone rotational torque never induce jitter in the stream view.
+- **Default Parameters:**
+  - `localOffset`: $(0, 1.5, -5)$
+  - `followSpeed`: $5.0$
+  - `lockRotation`: `true`
 
-| Parameter     | Default    |
-| ------------- | ---------- |
-| `offset`      | (0, 2, -5) |
-| `smoothSpeed` | 0.125      |
+#### StreamCamera - Live Stream Camera (VideoStreamManager)
 
-#### StreamCamera.cs — Video Streaming Camera
-
-Follows the drone for the live video stream sent to the dashboard.
-
-``` csharp
-targetPos = drone.position + drone.rotation × cameraOffset
-camera.position = Lerp(camera.position, targetPos, followSpeed × deltaTime)
-camera.LookAt(drone.position)
-```
-
-| Parameter      | Default    |
-| -------------- | ---------- |
-| `cameraOffset` | (0, 3, -6) |
-| `followSpeed`  | 5.0        |
+A dedicated camera GameObject (`StreamCamera`) present in the training scenes used by `VideoStreamManager`:
+- Automatically unparented from the drone at runtime and assigned `DroneFollow.cs` to prevent drone banking from tilting the broadcast feed.
+- Stripped of expensive mobile rendering overhead (`allowHDR = false`, `allowMSAA = false`, shadow casters disabled) to preserve 90 FPS rendering on the Quest 3S.
 
 ---
 
-### 5.6 XR Systems
+### 5.6 VR and XR Subsystems
 
-#### WristChatSetup.cs
+#### VRMissionBriefing.cs - Universal VR Pre-Flight Briefing
 
-Attaches the chat UI canvas to the player's left wrist in VR for hands-free communication.
-
-| Parameter        | Description                |
-| ---------------- | -------------------------- |
-| `chatCanvas`     | The Canvas to attach       |
-| `leftHandAnchor` | The VR left hand transform |
-| `positionOffset` | Offset from the wrist      |
-| `rotationOffset` | Rotation adjustment        |
-
-#### XRCleanup.cs
-
-Cleans up XR tracking components (`TrackedPoseDriver`, `XRController`) when transitioning between scenes to prevent ghost input from the previous scene.
-
----
-
-## 6. Menu & UI Systems
-
-### MainMenu.cs
-
-Displays a welcome message and 5 mission selection buttons.
-
-**Flow:**
-
-1. Reads username from `PlayerPrefs` → displays "Welcome, \<username\>!"
-2. On mission button click:
-   - Sends xAPI `initialized` statement for the selected mission.
-   - Creates a new learning session via `SessionManager`.
-   - Loads the mission scene via `GameManager.LoadMission()`.
-3. Logout button → clears `PlayerPrefs`, returns to Login scene.
-
-### VR Button Systems
-
-| Script              | Type               | Features                                                                              |
-| ------------------- | ------------------ | ------------------------------------------------------------------------------------- |
-| `FancyButton.cs`    | Simple 3D button   | Uses `XRSimpleInteractable`, fires `onActivate` UnityEvent on select                  |
-| `Fancy3DButtons.cs` | Advanced 3D button | Material swap (normal/highlight/pressed), click sound, physical press depth animation |
-
----
-
-## 7. Mission Design & Game Logic
-
-### 7.1 Mission 1 — Basic Flight Training
-
-> **Objective:** Learn basic drone controls by flying through ring checkpoints and hovering at designated points.
-
-#### Mission 1 — Basic Flight Training Scripts
-
-- `RingCheckpoint.cs` — Pass-through ring gates
-- `HoverCheckpoint.cs` — Precision hover zones
-
-#### Mission 1 — Basic Flight Training Game Flow
+An automated, self-contained pre-flight orientation system that initializes in all mission scenes via `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]`.
 
 ```mermaid
 graph TD
-    START[Mission Start] --> FLY[Fly to Ring Checkpoint]
-    FLY -->|Drone enters trigger| PASS[Checkpoint Passed ✓]
-    PASS --> EFFECT[Particle Effect + Sound]
-    EFFECT --> XAPI1["xAPI: progressed"]
-    XAPI1 --> CHECK{All Checkpoints Done?}
-    CHECK -->|No| FLY
-    CHECK -->|Yes| GRADE[Calculate Grade]
-    GRADE --> END[Submit Grade → Menu]
+    LOAD[Scene Loaded] --> AUTO[VRMissionBriefing Auto-Instantiates]
+    AUTO --> FREEZE[Freeze Simulation: Disarm Player Flight & Pause AI]
+    FREEZE --> CARD[Spawn Holographic Card 1.35m in Front of Headset]
+    CARD --> ANCHOR[Anchor to XR Rig Transform with Zero Head Judder]
+    ANCHOR --> WAIT{Player Confirms Ready?}
+    WAIT -->|Trigger / Primary / Gamepad / Space| CONFIRM[ConfirmReadyAndLaunch]
+    CONFIRM --> ARM[Arm Flight Controls, Unpause AI, Start Mission Timer]
+    ARM --> HAPTIC[Haptic Success Pulse & Audio Chime]
+    HAPTIC --> FADE[Fade Out Canvas & Destroy Briefing Object]
 ```
+
+- **Spatial Rig Anchoring:** Spawns precisely $1.35\text{m}$ in front of the headset at eye-level ($\Delta y = -0.05\text{m}$) and parents directly to the XR Rig root transform. Normal head rotation does **not** move the card, eliminating visual swimming, ghosting, and VR motion sickness. If the trainee turns away by more than $60^\circ$ or moves beyond bounds, it smoothly re-centers.
+- **Mission Content Generation:** Automatically parses active scene name and constructs a multi-section holographic card displaying mission badge, title, tactical objectives, control schemes (VR controllers, Gamepad, Keyboard), and grading rules.
+- **Simulation Interlock:**
+  - Calls `DroneController.SetFlightEnabled(false)` to prevent premature takeoff.
+  - Calls `EnemyDroneWaypoint.SetPaused(true)` in Mission 2.
+  - Calls `GameManager.StartMissionTimer()` upon launch so briefing reading time never penalizes the student's grade.
+- **Input Confirmation:** Listens across all platforms: VR controller triggers/primary buttons (A/X), Gamepad South/Triggers, Keyboard Space/Enter, or Mouse Click.
+
+#### VRHapticFeedback.cs - Universal Tactile Feedback
+
+Static haptic engine providing tactile feedback across Meta Quest Touch controllers:
+
+| Method | Target Hand | Amplitude | Duration | Semantic Usage |
+| :--- | :--- | :--- | :--- | :--- |
+| `Click()` | Right (configurable) | 0.25 | 0.03s | UI button press, toggle, waypoint placement |
+| `Success()` | Both Hands | 0.65 | 0.12s | Checkpoint cleared, quiz answer correct, mission success |
+| `Warning()` | Right (configurable) | 0.45 | 0.10s | Out-of-range alert, wrong answer, geofence approach |
+| `Emergency()` | Both Hands | 0.95 | 0.25s | Drone crash, battery failure alarm, mission fail |
+| `WristNotification()` | Left Hand | 0.35 | 0.08s | Instructor text message arrival on wrist HUD |
+| `TriggerBoth(a, d)` | Both Hands | $0.0 - 1.0$ | variable | Custom impact collision rumble |
+
+#### VRScreenFader.cs - Persistent VR Screen Fader
+
+Universal comfort screen fader persisting across all scenes (`DontDestroyOnLoad`). Auto-bootstrapped via `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]`.
+- **Level Load Veil:** On every scene transition, initializes with alpha 1.0 (black screen), waits `stabilizeDelay = 0.4s` for shaders to warm and tracking to stabilize, then fades in over `0.8s`.
+- **Public API:**
+  - `VRScreenFader.FadeOut(float duration = 0.4f, Action onComplete = null)`
+  - `VRScreenFader.FadeIn(float duration = 0.8f, Action onComplete = null)`
+  - `VRScreenFader.FadeOutAndLoadScene(string sceneName, float duration = 0.4f)`
+
+#### XRPerformanceOptimizer.cs - Quest 3S Performance Optimizer
+
+Automated hardware optimization component running in the background:
+- **Display Refresh Rate:** Enforces `Application.targetFrameRate = 90` and `Screen.sleepTimeout = SleepTimeout.NeverSleep`.
+- **Camera Culling:** Clamps maximum camera far clipping plane to $200\text{m}$. Small city props (benches, signs, lights, fences, trash cans) are culled beyond $55\text{m}$ via `layerCullDistances["CityProps"]`.
+- **Atmospheric Sky Fog:** Linear fog configured between $60\text{m}$ and $195\text{m}$ to smoothly blend geometry into the sky before the $200\text{m}$ clip plane.
+- **Shadow Optimization:** Clamps real-time URP shadows to $32\text{m}$ to reduce draw calls.
+
+#### WristChatSetup.cs - Wrist-Mounted Communications
+
+Anchors the trainee's chat HUD canvas to the left VR controller hierarchy (`leftHandAnchor`), applying local positional and rotational offsets so trainees can view messages by glancing at their wrist.
+
+#### XRCleanup.cs - Scene Transition Cleanup
+
+Cleans up obsolete tracking components (`TrackedPoseDriver`, `XRController`) during scene unloads to prevent ghost inputs from corrupting subsequent training scenarios.
+
+---
+
+## 6. Menu and UI Systems
+
+### MainMenu.cs - Mission Selection Hub
+
+Manages trainee navigation across all curriculum modules.
+- **Tactile Scene Loading:** Mission buttons load targets via `VRScreenFader.FadeOutAndLoadScene("MissionX", 0.4f)` accompanied by `VRHapticFeedback.Click()`.
+- **Remote Shortcuts:**
+  - Keyboard keys `1`–`5` or Gamepad D-pad Up/Right/Down/Left & Right Shoulder trigger Missions 1–5 directly.
+  - VR Right Controller 'B' button, Gamepad East, or Keyboard Escape exits the simulation.
+
+### VRLoginManager.cs and AuthManager.cs - Authentication UI
+
+Provides standalone headset authentication and instructor bypass:
+- **1-Button Quick Login:** Pre-fills `defaultUsername = "student1"` and `defaultPassword = "Xr7-903bf3878e32d26c"` if inputs are left blank, enabling rapid lab testing.
+- **Server Configuration:** Pre-fills `serverIpInput` with `NetworkConfig.HOST` (`100.111.91.101`).
+- **Input Detection:** Keyboard Enter/Space or Gamepad South/Start triggers login; Escape or VR 'B' button exits.
+
+### Tactile 3D Button Systems
+
+| Script | Interaction Model | Features |
+| :--- | :--- | :--- |
+| `FancyButton.cs` | `XRSimpleInteractable` | Lightweight 3D VR interactable button firing `onActivate` events |
+| `Fancy3DButtons.cs` | Direct Raycast / Physical Press | Dynamic material swapping (Normal, Hover, Pressed), physical spring depth depression, and audio chime |
+
+---
+
+## 7. Mission Design and Game Logic
+
+### 7.1 Mission 1 - Basic Flight Training
+
+> **Objective:** Master basic throttle, pitch, roll, and hover altitude control by navigating through aerial ring checkpoints and maintaining precision hovers.
+
+#### Mission 1 Scripts
+
+- `RingCheckpoint.cs`: Aerial pass-through gates with sky beacons.
+- `HoverCheckpoint.cs`: Precision hover zones with AABB bounds checking.
+- `GameManager.cs`: Score tracking, time penalty grading, and session completion.
+
+#### Sky Beacon Navigation System
+
+Both checkpoint types feature high-visibility procedural **Sky Beacons** (`beaconHeight = 40m`):
+- Constructed from a lightweight 2-vertex `LineRenderer` with unlit URP materials.
+- Reaches vertically into the sky (cyan for rings, amber for hover zones), subtly pulsing (`pulseBeacon = true`) to catch the trainee's peripheral vision and guide flight navigation.
+- Automatically extinguishes when the objective is cleared.
 
 #### Ring Checkpoint Logic
 
-- Each ring has a trigger collider.
-- On `OnTriggerEnter` with the drone: marks as passed, plays particle effect + audio.
-- Sends xAPI `progressed` statement.
-- Static counters track `passedCheckpoints / totalCheckpoints`.
+- Detection via `OnTriggerEnter` matching the `"Player"` tag.
+- Switches ring material color to vibrant green, plays audio chime, triggers `VRHapticFeedback.Success()`, and sends an xAPI `progressed` statement.
+- Supports chained sequence progression (`nextCheckpoint.SetActive(true)`).
 
 #### Hover Checkpoint Logic
 
-- Drone must remain inside the trigger zone for `requiredHoverTime` (default: 3 seconds).
-- Position tolerance of `0.5m` — if the drone drifts further, the timer resets.
-- On success: particle effect + xAPI `progressed` statement.
+- **AABB Geometry Bounds Check:** Instead of relying on trigger physics which can experience jitter in VR, `HoverCheckpoint.cs` calculates the complete visible drone bounding box (`TryGetDroneBounds`) and evaluates `myCollider.bounds.Intersects(droneBounds)`.
+- **Hover Hold:** Trainee must maintain position within the zone for `requiredHoverTime = 3.0s`. If the aircraft drifts outside, the timer resets to zero.
+- Displays a 3D world-space countdown timer (`Hovering: X.Xs`). Upon success, displays `<color=green>SUCCESS!</color>`, triggers `VRHapticFeedback.Success()`, and activates the next objective.
 
-#### Mission 1 — Basic Flight Training Grading Formula
+#### Mission 1 Grading Formula
 
-$$\text{Base Grade} = \frac{\text{currentScore}}{\text{maxScore}} \times 100$$
-
-$$\text{Time Penalty} = \max(0,\; \text{timeTaken} - \text{targetTime}) \times \text{penaltyPerSecondOver}$$
-
+$$\text{Base Grade} = \left( \frac{\text{currentScore}}{\text{maxScore}} \right) \times 100$$
+$$\text{Time Penalty} = \max(0,\; \text{timeTaken} - \text{targetTimeInSeconds}) \times \text{penaltyPerSecondOver}$$
 $$\text{Final Grade} = \text{clamp}(\text{Base Grade} - \text{Time Penalty},\; 0,\; 100)$$
 
-| Parameter              | Default | Description                                   |
-| ---------------------- | ------- | --------------------------------------------- |
-| `targetTimeInSeconds`  | 60      | Seconds allowed before time penalty applies   |
-| `penaltyPerSecondOver` | 0.5     | Grade points deducted per second over target  |
+| Parameter | Default Value | Description |
+| :--- | :--- | :--- |
+| `maxScore` | 10 | Total checkpoints required |
+| `targetTimeInSeconds` | 60.0 s | Target completion time (timer starts when briefing closes) |
+| `penaltyPerSecondOver` | 0.5 pts/s | Grade reduction per second over target time |
 
 ---
 
-### 7.2 Mission 2 — Surveillance & Follow
+### 7.2 Mission 2 - Surveillance and Follow
 
-> **Objective:** Follow an enemy drone along its patrol route, keeping it within a maximum follow distance for as long as possible.
+> **Objective:** Shadow a hostile reconnaissance drone through an urban district, maintaining proximity tracking within 20 meters without colliding with structures.
 
-#### Mission 2 — Surveillance & Follow Scripts
+#### Mission 2 Scripts
 
-- `EnemyDroneWayPoint.cs` — Enemy drone AI pathing
-- `FollowMissionManager.cs` — Tracking logic and grading
-- `VRDroneFPV.cs` — First-person-view camera feed
-- `DroneBorderControlMission2.cs` — Extended boundaries
+- `FollowMissionManager.cs`: Tracking state machine, in-place reset, and scoring.
+- `EnemyDroneWayPoint.cs`: Hostile drone waypoint pathing and velocity control.
+- `VRDroneFPV.cs`: Anti-nausea cockpit FPV camera and comfort system.
+- `DroneBorderControl.cs`: Extended urban boundary enforcement.
 
-#### Mission 2 — Surveillance & Follow Game Flow
+#### Advanced VR Comfort and Cockpit Flight Camera (VRDroneFPV.cs)
 
-```mermaid
-graph TD
-    START[Mission Start] --> PATROL[Enemy Drone Patrols Waypoints]
-    PATROL --> FOLLOW[Player Follows Enemy]
-    FOLLOW --> DIST{Distance < maxFollowDistance?}
-    DIST -->|Yes| TRACK[isTracking = true, timeTracking++]
-    DIST -->|No| LOST[isTracking = false]
-    TRACK --> TIMER{Time Elapsed >= Duration?}
-    LOST --> TIMER
-    TIMER -->|No| FOLLOW
-    TIMER -->|Yes| GRADE[Calculate Grade]
-    GRADE --> XAPI["xAPI: completed"]
-    XAPI --> END[Submit Grade → Menu]
-```
+`VRDroneFPV` eliminates VR motion sickness through five integrated systems:
+1. **Horizon Stabilization:** Pitch and roll are completely stripped from the camera rig base. The VR horizon stays perfectly level with the trainee's vestibular inner ear:
+   $$\mathbf{R}_{\text{rig}} = \text{Quaternion.Euler}(0,\; \text{droneYaw},\; 0)$$
+2. **Dual Perspective Modes:** Trainees toggle in real-time between **Cockpit FPV** (1:1 lock at drone canopy $+0.3\text{m}$ height, zero latency) and **3rd-Person Chase View** ($2.8\text{m}$ distance, $1.2\text{m}$ height, where the drone acts as a visual rest frame) via Left Controller Primary Button ('X'), Right Grip, or keyboard 'V'.
+3. **Dynamic Comfort Tunneling (Vignette):** Automatically constricts peripheral vision during high linear speed ($> 2.5\text{ m/s}$) or rapid yaw turning ($> 23^\circ/\text{s}$), eliminating peripheral optical flow.
+4. **Visual Rest Frame Reticle:** A stationary central HUD reticle provides an internal anchor point for the brain.
+5. **Drone Mesh Culling:** Automatically hides player drone body geometry in FPV mode to prevent camera clipping, re-enabling it in 3rd-person chase mode.
 
-#### Enemy Drone AI
+#### Enemy Drone AI Pathing
 
-- Follows a waypoint path using `MoveTowards` at configurable `speed`.
-- Pauses for `waitTime` seconds at each waypoint.
-- Loops when `loop = true`.
+- Traverses predefined city waypoints via `Vector3.MoveTowards` at configurable speed.
+- Pauses for `waitTime` seconds at patrol nodes.
+- Exposes `SetPaused(bool paused)` to freeze navigation during pre-flight briefing.
 
-#### Tracking Logic
+#### Target Proximity Tracking and In-Place Reset
 
-Each frame in `Update`:
+- Evaluates distance $d = \|\vec{P}_{\text{player}} - \vec{P}_{\text{enemy}}\|$. In-range threshold is **$20.0\text{m}$**.
+- **HUD Proximity Status:**
+  - $d \le 20\text{m}$: `● FOLLOWING — {distance:F1}m` (White)
+  - $d > 20\text{m}$: `[!] TARGET LOST — return in {remaining:F1}s` (Red) with `VRHapticFeedback.Warning()`
+  - Enemy route complete: `[OK] HOLD POSITION…` (Green)
+- **In-Place Reset (`ResetInPlace()`):** If the trainee remains out of range past `outOfRangeGracePeriod` ($3.0\text{s}$) or crashes, the mission resets the player and enemy drone to initial spawn points with `VRHapticFeedback.Emergency()` **without reloading the scene**, avoiding disorienting VR load hitches.
 
-- Distance = `Vector3.Distance(playerDrone, enemyDrone)`.
-- If distance ≤ `maxFollowDistance` (default: **20m**): player is in range.
-- If distance > `maxFollowDistance`: an `outOfRangeGracePeriod` (3s) timer starts. If the timer expires, the mission fails and restarts.
-- When the enemy drone completes its route and the player stays in range for `missionSuccessHoldTime` (2s), the mission succeeds.
-
-#### First-Person View
-
-`VRDroneFPV` renders the drone's camera to a `RenderTexture` displayed on a VR panel, simulating an FPV feed.
-
-#### Mission 2 — Surveillance & Follow Grading Formula
+#### Mission 2 Grading Formula
 
 $$\text{Final Grade} = \text{clamp}(\text{baseGrade} + \text{timeBonus},\; 0,\; 100)$$
 
-Where:
+$$\text{timeBonus} = \begin{cases} 
+\text{maxTimeBonus} & \text{if } t \le \text{parTimeSeconds} \\
+\text{maxTimeBonus} \times \left(1 - \frac{t - \text{parTimeSeconds}}{\text{maxTimeSeconds} - \text{parTimeSeconds}}\right) & \text{if } \text{parTimeSeconds} < t < \text{maxTimeSeconds} \\
+0 & \text{if } t \ge \text{maxTimeSeconds}
+\end{cases}$$
 
-- **baseGrade** (default: **80**): Guaranteed grade just for completing the mission.
-- **timeBonus** (max: **20**): Bonus points for finishing quickly.
-  - Finish under `parTimeSeconds` (60s) → full bonus (20 points).
-  - Finish between `parTimeSeconds` and `maxTimeSeconds` (120s) → linearly scaled bonus.
-  - Finish after `maxTimeSeconds` → no bonus.
-
-| Parameter        | Default | Description                                 |
-| ---------------- | ------- | ------------------------------------------  |
-| `baseGrade`      | 80      | Guaranteed grade for completing the mission |
-| `maxTimeBonus`   | 20      | Maximum bonus points for speed              |
-| `parTimeSeconds` | 60      | Finish under this time for full bonus       |
-| `maxTimeSeconds` | 120     | Finish after this time for zero bonus       |
-
-> [!NOTE]
-> `FollowMissionManager` does **not** implement `ITelemetryProvider`. There are no telemetry keys emitted by this class.
+| Parameter | Default Value | Description |
+| :--- | :--- | :--- |
+| `baseGrade` | 80.0 pts | Base grade awarded for completing the patrol route |
+| `maxTimeBonus` | 20.0 pts | Maximum bonus awarded for speed |
+| `parTimeSeconds` | 60.0 s | Target time for maximum speed bonus |
+| `maxTimeSeconds` | 120.0 s | Upper threshold beyond which speed bonus is zero |
+| `maxFollowDistance` | 20.0 m | Maximum allowable distance before grace period activates |
+| `outOfRangeGracePeriod` | 3.0 s | Allowable duration out of range before reset |
 
 ---
 
-### 7.3 Mission 3 — Autonomous Flight Planning
+### 7.3 Mission 3 - Autonomous Flight Planning
 
-> **Objective:** Plan an autonomous flight path by placing waypoints on a physical minimap table, then execute the flight. The drone must pass through designated target zones.
+> **Objective:** Plan an autonomous flight route by placing 3D waypoints onto a physical tactical minimap table, then launch the drone to execute the autonomous survey.
 
-#### Mission 3 — Autonomous Flight Planning Scripts
+#### Mission 3 Scripts
 
-- `MapPlanner.cs` — VR waypoint placement on minimap
-- `AutonomousFlightController.cs` — Autonomous flight execution and grading
+- `MapPlanner.cs`: VR minimap table interaction, raycasting, and coordinate scaling.
+- `AutonomousFlightController.cs`: Autonomous flight execution, scan cycles, and grading.
 
-#### Mission 3 — Autonomous Flight Planning Game Flow
+#### Minimap Table and Coordinate Transformation
 
-```mermaid
-graph TD
-    START[Mission Start] --> PLAN[Place Waypoints on Minimap Table]
-    PLAN -->|VR Controller Raycast + Trigger| PLACE[Waypoint Placed on Map]
-    PLACE --> REAL[Corresponding Real-World Waypoint Created]
-    REAL --> XAPI1["xAPI: interacted (waypoint)"]
-    XAPI1 --> MORE{More Waypoints?}
-    MORE -->|Yes| PLAN
-    MORE -->|No, Launch| FLY[Execute Autonomous Flight]
-    FLY --> XAPI2["xAPI: interacted (launch)"]
-    XAPI2 --> VISIT[Drone Flies Waypoint Path]
-    VISIT --> GRADE[Calculate Grade]
-    GRADE --> XAPI3["xAPI: completed"]
-    XAPI3 --> END[Submit Grade → Menu]
-```
+The interactive table scales local minimap coordinates into 3D world space:
 
-#### Map-to-World Coordinate Conversion
+$$\vec{P}_{\text{world}} = \vec{P}_{\text{realWorldCenter}} + \left( (\vec{P}_{\text{miniPoint}} - \vec{P}_{\text{miniMapCenter}}) \times \text{scaleMultiplier} \right)$$
+$$\vec{P}_{\text{world}}.y = \text{flightAltitude}$$
 
-The minimap table maps 2D positions to 3D world coordinates:
+- `scaleMultiplier`: $50.0$
+- `flightAltitude`: $10.0\text{m}$
 
-``` csharp
-realWorldPos = realWorldOrigin.position + Vector3(
-    mapLocalPos.x × mapScale.x,
-    flightAltitude,
-    mapLocalPos.z × mapScale.z
-)
-```
+#### Grid Snapping and Ghost Marker Placement
 
-#### Waypoint Placement
-
-- VR controller raycast hits the map surface.
-- On trigger press: spawns a mini-marker on the map + a real-world waypoint.
-- Adds the real waypoint to the `AutonomousFlightController.flightPath`.
-- Updates the `LineRenderer` path visualization.
+- Controller raycast against the table surface calculates grid-snapped coordinates ($\text{gridSize} = 0.05\text{m}$).
+- A ghost marker smoothly interpolates (`Vector3.Lerp` at $15\text{s}^{-1}$) to the snapped position, eliminating visual jitter at grid boundaries.
+- Pressing trigger instantiates a mini map pin, spawns a corresponding real-world waypoint, updates the `LineRenderer` flight trajectory, and pulses `VRHapticFeedback.Click()`.
+- Supports remote auto-planning via Keyboard 'P' or Gamepad 'Y'.
 
 #### Autonomous Flight Execution
 
-1. Manual `DroneController` is disabled.
-2. Rigidbody gravity is disabled.
-3. Drone flies to each waypoint using `MoveTowards` at `flightSpeed` (5 m/s).
-4. Optional 360° scan at each waypoint if `scanTimePerWaypoint > 0`.
-5. After visiting all waypoints → mission complete.
+1. Disables manual `DroneController` and sets `rb.useGravity = false`.
+2. Drone navigates to each waypoint sequentially via `Vector3.MoveTowards` at `flightSpeed` ($5.0\text{ m/s}$).
+3. Executes a $360^\circ$ sensor scan at each waypoint if `scanTimePerWaypoint > 0`, accompanied by haptic clicks.
+4. Returns to launch base, restores gravity, and triggers `VRHapticFeedback.Success()`.
 
-#### Live Drone Tracking on Minimap
+#### Mission 3 Grading Formula
 
-The `liveDroneMarker` updates every `LateUpdate` to show the drone's real-time position on the minimap table, with rotation locked flat for the top-down view.
+$$\text{Grade} = 100 - \text{Zone Miss Penalty} - \text{Inefficiency Penalty} - \text{Time Penalty}$$
 
-#### Mission 3 — Autonomous Flight Planning Grading Formula
+- **Zone Miss Penalty:** Missed survey zones deduct $\frac{100}{N_{\text{zones}}}$ points each.
+- **Inefficiency Penalty:** 5 points deducted per redundant waypoint exceeding target zone count.
+- **Time Penalty:** 1 point deducted per second over `targetTimeSeconds`.
 
-$$\text{Grade} = 100 - \text{Zone Penalty} - \text{Inefficiency Penalty} - \text{Time Penalty}$$
+#### Mission 3 Telemetry Keys
 
-Where:
-
-- **Zone Miss Penalty:** Each missed target zone deducts $\frac{100}{\text{Total Zones}}$ points.
-- **Inefficiency Penalty:** If waypoints exceed zone count, deduct 5 points per extra waypoint.
-- **Time Penalty:** Deducts a point for every second over the `targetTimeSeconds`.
-- Final score clamped to 0–100.
-
-#### Mission 3 — Autonomous Flight Planning Telemetry Keys
-
-| Key                   | Type   | Description                                      |
-| --------------------- | ------ | ------------------------------------------------ |
-| `waypoints_added`     | int    | Number of waypoints currently in the flight plan |
-| `distance_from_final` | string | Distance to the last target zone or waypoint (m) |
+| Key | Type | Description |
+| :--- | :--- | :--- |
+| `waypoints_added` | `int` | Number of waypoints currently plotted in the flight plan |
+| `distance_from_final` | `string` | Distance remaining to the final destination waypoint (m) |
 
 ---
 
-### 7.4 Mission 4 — Theory & Regulations Quiz
+### 7.4 Mission 4 - Theory and Regulations Quiz
 
-> **Objective:** Answer multiple-choice questions about drone regulations and theory.
+> **Objective:** Demonstrate theoretical knowledge of civil aviation regulations, airspace categories, and drone aerodynamics through an interactive 3D VR quiz interface.
 
-#### Mission 4 — Theory & Regulations Quiz Scripts
+#### Mission 4 Scripts
 
-- `QuizDataModel.cs` — ScriptableObject data structure
-- `QuizManager.cs` — Quiz flow controller
+- `QuizDataModel.cs`: ScriptableObject data structure for questions and answers.
+- `QuizManager.cs`: Question shuffling, answer verification, audio/haptic feedback, and grading.
 
-#### Data Structure
+#### Data Model and Quiz Flow
 
+Questions are stored within `QuizDataModel` ScriptableObject assets (`Assets/Resources/QuizPack/QuizBank.json`):
 ```csharp
 [System.Serializable]
-public class QuizQuestion {
-    public string questionText;
-    public string[] answers;       // 4 options
-    public int correctAnswerIndex; // 0-3
+public class QuestionData
+{
+    public string question_text;
+    public string option_a;
+    public string option_b;
+    public string option_c;
+    public string option_d;
+    public string correct_answer; // "A", "B", "C", or "D"
 }
 ```
 
-Questions are stored in a `QuizDataModel` ScriptableObject asset (`Assets/ScriptableObjects/QuizData.asset`).
+#### Answer Validation, Feedback and Review Window
 
-#### Mission 4 — Theory & Regulations Quiz Game Flow
+- Trainees select answers via VR laser pointer, Gamepad buttons (A/B/X/Y or D-pad), or Keyboard (A/B/C/D or 1/2/3/4).
+- **Correct Answer:** Selected button turns green, plays chime, triggers `VRHapticFeedback.Success()`, and increments score.
+- **Incorrect Answer:** Selected button turns red, plays buzzer, triggers `VRHapticFeedback.Warning()`, and highlights the correct option in green.
+- **Review Delay:** Enforces a 3.0-second delay (`NextQuestionRoutine`) allowing trainees to review the explanation before presenting the next question.
 
-```mermaid
-graph TD
-    START[Mission Start] --> SHUFFLE[Shuffle Question Order]
-    SHUFFLE --> DISPLAY[Display Question + 4 Answers]
-    DISPLAY --> SELECT[Player Selects Answer]
-    SELECT --> CHECK{Correct?}
-    CHECK -->|Yes| CORRECT[Green Feedback, correctAnswers++]
-    CHECK -->|No| WRONG[Red Feedback, Show Correct Answer]
-    CORRECT --> XAPI["xAPI: answered (question N)"]
-    WRONG --> XAPI
-    XAPI --> WAIT[2 Second Delay]
-    WAIT --> NEXT{More Questions?}
-    NEXT -->|Yes| DISPLAY
-    NEXT -->|No| GRADE[Calculate Grade]
-    GRADE --> XAPI2["xAPI: completed"]
-    XAPI2 --> END[Submit Grade → Menu]
-```
+#### Mission 4 Grading Formula
 
-#### Mission 4 — Theory & Regulations Quiz Grading Formula
-
-$$\text{Grade} = \frac{\text{Correct Answers}}{\text{Total Questions}} \times 100$$
+$$\text{Grade} = \left( \frac{\text{Correct Answers}}{\text{Total Questions}} \right) \times 100$$
 
 ---
 
-### 7.5 Mission 5 — Swarm Operations & Emergency Management
+### 7.5 Mission 5 - Swarm Operations and Emergency Management
 
-> **Objective:** Coordinate a 3-drone swarm by assigning each drone to a sector, launching the swarm, and handling a critical battery emergency on Drone 2.
+> **Objective:** Coordinate a multi-UAV swarm across 3 mission sectors, monitor synchronized survey sweeps, and execute emergency return-to-launch (RTL) protocols during a sudden battery failure on Drone 2.
 
-#### Mission 5 — Swarm Operations & Emergency Management Scripts
+#### Mission 5 Scripts
 
-- `SwarmManager.cs` — Swarm coordination, emergency system, and grading
-- `SwarmUIController.cs` — VR UI for sector assignment and emergency response
+- `SwarmManager.cs`: Swarm pipeline synchronization, emergency timer, and scoring.
+- `SwarmUIController.cs`: VR tactical sector assignment console and emergency recall button.
 
-#### Drone State Machine
+#### Swarm Drone State Machine
 
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> FlyingToSector: Launch
-    FlyingToSector --> ReachedSector: Arrived
-    ReachedSector --> Scanning: Begin Scan
-    Scanning --> ScanComplete: 360° Done
-    ScanComplete --> ReturningToHover: Return
+    Idle --> FlyingToSector: Launch Swarm
+    FlyingToSector --> ReachedSector: Arrive
+    ReachedSector --> Scanning: Begin 360° Sweep
+    Scanning --> ScanComplete: Sweep Done
+    ScanComplete --> ReturningToHover: Return Flight
     ReturningToHover --> ReachedHover: Above Base
-    ReachedHover --> Landing: Descend
+    ReachedHover --> Landing: Descent
     Landing --> Landed: Touchdown
     Landed --> [*]
+
+    FlyingToSector --> EmergencyRTL: Battery Alarm (RTL Pressed)
+    Scanning --> EmergencyRTL: Battery Alarm (RTL Pressed)
+    EmergencyRTL --> Landed: Independent Safe Landing
     
-    FlyingToSector --> EmergencyRTL: Battery Fail
-    ReachedSector --> EmergencyRTL: Battery Fail
-    Scanning --> EmergencyRTL: Battery Fail
-    ScanComplete --> EmergencyRTL: Battery Fail
-    ReturningToHover --> EmergencyRTL: Battery Fail
-    EmergencyRTL --> Landed: Emergency Land
+    FlyingToSector --> Crashed: Alarm Ignored (Timeout)
+    Scanning --> Crashed: Alarm Ignored (Timeout)
+    Crashed --> [*]
 ```
 
-#### Mission 5 — Swarm Operations & Emergency Management Game Flow
+#### Sector Assignment and Synchronized 4-Phase Pipeline
 
-```mermaid
-graph TD
-    START[Mission Start] --> ASSIGN[Assign Sectors A/B/C to Drones 1/2/3]
-    ASSIGN -->|Mutually Exclusive| CHECK{All 3 Assigned?}
-    CHECK -->|No| ASSIGN
-    CHECK -->|Yes| LAUNCH[Launch Swarm Button Enabled]
-    LAUNCH --> FLY[Phase 1: All Drones Fly to Sectors at y=12.5]
-    FLY --> SCAN[Phase 2: All Drones 360° Scan]
-    SCAN --> RETURN[Phase 3: Return to Hover Point]
-    RETURN --> LAND[Phase 4: Land at Base]
-    
-    LAUNCH -->|After 5s| EMERGENCY[EMERGENCY: Drone 2 Battery Critical!]
-    EMERGENCY --> WARN[Red Warning Overlay + RTL Button]
-    WARN --> REACT{Player Recalls Drone 2?}
-    REACT -->|Yes, In Time| RTL[Drone 2 Detaches, Independent RTL]
-    RTL --> XAPI1["xAPI: interacted (resolved)"]
-    REACT -->|No, Timeout| CRASH[Drone 2 Falls from Sky]
-    CRASH --> XAPI2["xAPI: failed (ignored)"]
-    CRASH --> FAIL[MISSION FAILED! Grade = 0%]
-    FAIL -->|5 Second Delay| MENU[Return to Menu]
-    
-    LAND --> SUCCESS[MISSION SUCCESS!]
-    SUCCESS -->|5 Second Delay| MENU2[Return to Menu]
-```
+- **Mutually Exclusive Assignment:** 3 Drones $\times$ 3 Sectors (A, B, C). Selecting Sector A for Drone 2 automatically strips Sector A from Drone 1.
+- **Synchronized Execution:**
+  - **Phase 1 (Fly to Sector):** All drones ascend to altitude ($y = 12.5\text{m}$) and navigate to sectors.
+  - **Phase 2 (360° Scan):** Synchronized visual sweep at assigned coordinates.
+  - **Phase 3 (Return to Hover):** Return flight back over individual launch pads.
+  - **Phase 4 (Land):** Controlled vertical descent to touchdown.
 
-#### Sector Assignment
+#### Critical Battery Emergency System
 
-- 3 drones × 3 sectors (A, B, C) — each sector can only be assigned to one drone.
-- **Mutually Exclusive:** If Drone 1 has Sector A and you assign Sector A to Drone 2, it is automatically stripped from Drone 1.
-- UI buttons highlight green when selected.
+- **Trigger:** At $t = 5.0\text{s}$ post-launch, Drone 2 experiences an unexpected battery depletion.
+- **Alert State:** Red flashing HUD overlay, audio siren, and heavy vibration pulses (`VRHapticFeedback.Emergency()`).
+- **Response Window:** $10.0\text{s}$ reaction window (`emergencyReactionTime`).
+- **Success Path:** Trainee triggers "Return to Launch (RTL)":
+  - Drone 2 detaches from the swarm pipeline, executes independent RTL, and lands safely.
+  - Triggers `VRHapticFeedback.Success()`, emits xAPI `interacted` statement, and applies a scaled time penalty ($0 - 15\%$).
+- **Failure Path:** Timer expires without trainee intervention:
+  - Drone 2's flight coroutines are aborted, gravity is engaged, and the drone crashes physically to the ground.
+  - Triggers `VRHapticFeedback.Emergency()`, emits xAPI `failed` statement, applies a flat **35% crash penalty** (final grade: 65%), and ends the mission.
 
-#### Swarm Pipeline Phases
-
-| Phase              | Description                                  | Flight Altitude |
-| ------------------ | -------------------------------------------- | --------------- |
-| 1. Fly to Sector   | All drones ascend and fly to assigned sector | y = 12.5m       |
-| 2. 360° Scan       | All drones rotate 360° at their sector       | y = 12.5m       |
-| 3. Return to Hover | All drones fly back above their launch pad   | y = 12.5m       |
-| 4. Land            | All drones descend to their initial position | Ground          |
-
-All phases are **synchronized** — the pipeline waits for all active drones to complete each phase before advancing.
-
-#### Emergency System
-
-| Parameter               | Default     | Description                     |
-| ----------------------- | ----------- | ------------------------------- |
-| `emergencyDroneIndex`   | 1 (Drone 2) | Which drone has the emergency   |
-| `timeUntilEmergency`    | 5 seconds   | Delay before emergency triggers |
-| `emergencyReactionTime` | 10 seconds  | Time window to respond          |
-
-**Success Path:** Player presses "Return to Launch" button within the reaction window → Drone 2 detaches from the swarm pipeline and performs an independent RTL sequence → lands safely.
-
-**Failure Path:** Timer expires without player action → Drone 2's coroutines are stopped, gravity is enabled → drone physically falls to the ground → Mission Failed screen → grade = 0%.
-
-#### UI Feedback States
-
-| State            | Overlay Color     | Message                                                             |
-| ---------------- | ----------------- | ------------------------------------------------------------------- |
-| Emergency Active | Red (0.3 alpha)   | "CRITICAL EMERGENCY! Drone 2 Battery Failure. Recall Drone 2 Fast!" |
-| Mission Success  | Green (0.2 alpha) | "MISSION SUCCESS! Swarm operations completed safely."               |
-| Mission Failed   | Red (0.4 alpha)   | "MISSION FAILED! Drone 2 crashed due to battery depletion."         |
-
-#### Mission 5 — Swarm Operations & Emergency Management Grading Formula
-
-The final grade starts at 100% and deducts points based on the player's emergency reaction:
+#### Mission 5 Grading Formula
 
 $$\text{Grade} = 100 - \text{Time Penalty} - \text{Crash Penalty}$$
 
-Where:
+$$\text{Time Penalty (Success)} = \left( \frac{\text{Actual Reaction Time}}{10.0\text{s}} \right) \times 15$$
+$$\text{Crash Penalty (Failure)} = 35.0\text{ pts (if ignored)}$$
 
-- **Time Penalty (Success):** If the emergency is successfully resolved, a penalty is applied based on the reaction time (scaled from 0 to 15 points max).
-  $$\text{Time Penalty} = \left( \frac{\text{Actual Reaction Time}}{\text{Max Reaction Time (10s)}} \right) \times 15$$
-- **Crash Penalty (Failure):** If the player completely ignores the emergency and the drone crashes, a flat **35% penalty** is applied (meaning the final grade for the mission drops to 65%).
+#### Mission 5 Telemetry Keys
 
-#### Mission 5 — Swarm Operations & Emergency Management Telemetry Keys
-
-| Key                   | Description                                       |
-| --------------------- | ------------------------------------------------- |
-| `drone_1_state`       | Current state of Drone 1 (e.g., "FlyingToSector") |
-| `drone_2_state`       | Current state of Drone 2                          |
-| `drone_3_state`       | Current state of Drone 3                          |
-| `drone_1_sector`      | Assigned sector index (-1 if unassigned)          |
-| `drone_2_sector`      | Assigned sector index                             |
-| `drone_3_sector`      | Assigned sector index                             |
-| `emergency_triggered` | Whether the emergency has fired                   |
-| `emergency_resolved`  | Whether the emergency was resolved                |
+| Key | Type | Description |
+| :--- | :--- | :--- |
+| `drone_1_state` | `string` | State of Drone 1 (e.g. `"FlyingToSector"`, `"Scanning"`, `"Landed"`) |
+| `drone_2_state` | `string` | State of Drone 2 (e.g. `"EmergencyRTL"`, `"Landed"`) |
+| `drone_3_state` | `string` | State of Drone 3 |
+| `drone_1_sector` | `string` | Assigned sector index ($0, 1, 2$, or $-1$ if none) |
+| `drone_2_sector` | `string` | Assigned sector index |
+| `drone_3_sector` | `string` | Assigned sector index |
+| `emergency_triggered`| `string` | `"true"` or `"false"` |
+| `emergency_resolved` | `string` | `"true"` or `"false"` |
 
 ---
 
@@ -801,186 +772,179 @@ Where:
 
 ### 8.1 Network Configuration
 
-**Script:** `NetworkConfig.cs` — Static configuration class.
+**Script:** `NetworkConfig.cs` — Centralized static configuration dedicated exclusively to the `dlxrapitest` host:
 
-| Setting         | Default                 | Description                                      |
-| --------------- | ----------------------- | ------------------------------------------------ |
-| `HOST`          | `100.117.150.82`        | Base IP for API, Chat, Telemetry, and xAPI       |
-| `MEDIAMTX_HOST` | `100.65.201.0`          | Dedicated IP for the MediaMTX WebRTC server      |
-| `ApiUrl`        | `http://HOST:8000`      | Computed base REST API URL                       |
-| `ChatUrl`       | `http://HOST:5000`      | Computed Chat URL                                |
-| `xApiUrl`       | `http://HOST:8000/...`  | Computed xAPI LRS endpoint                       |
-| `RtmpPublishUrl`| `rtmp://MEDIAMTX_HOST...`| Computed MediaMTX RTMP URL                       |
-| `HlsPlaybackUrl`| `http://MEDIAMTX_HOST...`| Computed MediaMTX HLS URL                        |
+| Parameter | Configuration Value | Protocol | Service Description |
+| :--- | :--- | :--- | :--- |
+| `HOST` | `100.111.91.101` | IP / Hostname | Dedicated server address (`dlxrapitest`) |
+| `API_PORT` | `18000` | HTTP / REST | FastAPI backend for Authentication, Sessions, and xAPI |
+| `TELEMETRY_PORT` | `18000` | WebSocket | High-frequency telemetry ingestion & RTT ping tracking |
+| `CHAT_PORT` | `15000` | Socket.IO v4 | WebSocket text chat for instructor-trainee comms |
+| `MEDIAMTX_WEBRTC_PORT` | `18889` | HTTP (WHIP/WHEP) | WebRTC signaling port (Media flows over UDP `18189`) |
+| `MOODLE_HTTP_PORT` | `18080` | HTTP | Moodle student portal and authentication reference |
+| `XAPI_ACTIVITY_BASE` | `http://dronelabxr/activities/drone-serious-game` | URI | Constant xAPI activity IRI (independent of server IP) |
 
-### 8.2 Authentication
+---
 
-**Script:** `LoginManager.cs`
+### 8.2 Authentication (AuthManager.cs)
 
-|                 | Details                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| **Endpoint**    | `POST {BASE_URL}/api/auth/login`                                                                         |
-| **Request**     | `{ "username": "...", "password": "..." }`                                                               |
-| **Response**    | `{ "token": "...", "user": { "id": "...", "username": "...", "role": "..." } }`                          |
-| **Storage**     | JWT token → `PlayerPrefs["auth_token"]`, user data → `PlayerPrefs["user_id"]`, `PlayerPrefs["username"]` |
-| **VR Keyboard** | `VRKeyboardFix.cs` forces Meta Quest system keyboard to appear for TMP_InputField                        |
+| Attribute | Specification |
+| :--- | :--- |
+| **Endpoint** | `POST http://100.111.91.101:18000/auth/login` |
+| **Headers** | `Content-Type: application/json` |
+| **Payload** | `{ "username": "student1", "password": "..." }` |
+| **Response** | `{ "access_token": "...", "token": "...", "user": { "id": "...", "email": "...", "display_name": "...", "username": "...", "role": "..." } }` |
+| **Storage** | `AuthManager.AccessToken`, `AuthManager.UserId`, `AuthManager.LearnerEmail`, `AuthManager.DisplayName` |
+| **Timeout & Guard** | 10-second timeout, `isLoggingIn` flag to prevent double-click race conditions |
 
-### 8.3 Session Management
+---
 
-**Script:** `SessionManager.cs`
+### 8.3 Session Management (SessionManager.cs)
 
-#### Create Session
+#### Create Learning Session
 
-|              | Details                                                   |
-| ------------ | --------------------------------------------------------- |
-| **Endpoint** | `POST {BASE_URL}/api/sessions`                            |
-| **Headers**  | `Authorization: Bearer <token>`                           |
-| **Request**  | `{ "userId": "<user_id>", "missionId": <missionNumber> }` |
-| **Response** | `{ "session": { "_id": "..." } }`                         |
+Executed upon mission scene start:
 
-#### End Session
+| Attribute | Specification |
+| :--- | :--- |
+| **Endpoint** | `POST http://100.111.91.101:18000/api/sessions` |
+| **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
+| **Payload** | `{ "mission_id": 1, "client_info": { "app_version": "1.4.0", "device": "Quest 3S" }, "learner_id": "<email>", "user_id": "<user_id>" }` |
+| **Response** | `{ "id": "<session_uuid>" }` |
+| **Derived Keys** | `SessionId = response.id`, `RoomKey = "session_" + SessionId` |
 
-|                 | Details                                       |
-| --------------- | --------------------------------------------- |
-| **Endpoint**    | `PUT {BASE_URL}/api/sessions/{sessionId}/end` |
-| **Headers**     | `Authorization: Bearer <token>`               |
-| **Request**     | `{ "grade": <finalGrade> }`                   |
-| **Post-Action** | Loads `"Menu"` scene                          |
+#### End Session and Submit Grade
 
-### 8.4 Real-Time Chat
+Executed upon mission finish, failure, or abort:
 
-**Script:** `ChatManager.cs`
+| Attribute | Specification |
+| :--- | :--- |
+| **Endpoint** | `PATCH http://100.111.91.101:18000/api/sessions/{SessionId}` |
+| **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
+| **Payload** | `{ "completed": true, "outcome": "completed", "score": 92.5 }` |
+| **Outcomes** | `"completed"`, `"failed"`, `"aborted"` |
+| **Teardown** | Calls `StopStreaming()`, `StopTelemetry()`, `StopChat()`; triggers `VRScreenFader` to fade to Menu |
 
-| Protocol         | Endpoint                              |
-| ---------------- | ------------------------------------- |
-| **WebSocket**    | `ws://{HOST}:3000/ws/chat`            |
-| **HTTP History** | `GET {BASE_URL}/api/chat/{sessionId}` |
+---
 
-#### Send Message
+### 8.4 Real-Time Chat (ChatManager.cs)
 
-```json
-{
-  "type": "chat",
-  "sessionId": "<currentSessionId>",
-  "sender": "<username>",
-  "message": "<text>"
-}
-```
+Operates via **Socket.IO v4** (`EngineIO.V4`) over WebSocket transport:
 
-#### Receive Message
+| Attribute | Specification |
+| :--- | :--- |
+| **Endpoint** | `http://100.111.91.101:15000` |
+| **Handshake Auth** | `options.Auth = { "token": AuthManager.AccessToken }` |
+| **Room Join** | `await client.EmitAsync("join", { "room": RoomKey, "token": AccessToken })` |
+| **Incoming Event** | `client.On("message", ...)` parses `msg`, `text`, or `message` fields |
+| **Thread Safety** | Enqueues messages to a `ConcurrentQueue<string>`; dequeued inside `Update()` |
+| **Display Buffer** | Caps visible history to the latest 20 lines on the wrist HUD display |
+| **Haptic Pulse** | Triggers `VRHapticFeedback.WristNotification()` on message arrival |
+| **Outbound Event** | `client.EmitAsync("message", { "room": RoomKey, "message": text, "sender": username })` |
 
-```json
-{
-  "type": "chat",
-  "sender": "<sender>",
-  "message": "<text>",
-  "timestamp": "<ISO8601>"
-}
-```
+---
 
-The chat UI is mounted on the player's left wrist in VR via `WristChatSetup.cs`.
+### 8.5 Video Streaming via WebRTC WHIP (VideoStreamManager.cs)
 
-### 8.5 Video Streaming (WebRTC WHIP)
+Publishes real-time drone video to MediaMTX using the **WebRTC-HTTP Ingestion Protocol (WHIP)**:
 
-**Script:** `VideoStreamManager.cs`
-
-| Setting             | Default              | Description                                          |
-| ------------------- | -------------------- | ---------------------------------------------------- |
-| `streamResolution`  | `Res720p`            | Target stream resolution (720p or 4K)                |
-| `targetBitrateMbps` | 2                    | WebRTC target bitrate (Mbps) for bandwidth control   |
-| `targetFPS`         | 30                   | Target framerate to reduce load on Tailscale relays  |
-| `streamName`        | `"{RoomKey}"`        | Dynamic per-session WebRTC key                       |
-
-> [!TIP]
-> **Stream Camera Stabilization:** `VideoStreamManager.cs` automatically detects if the `StreamCamera` is a child of the drone in the scene. If so, it dynamically unparents it and attaches `DroneFollow.cs` at runtime. This prevents the camera from inheriting the drone's wild pitch/roll, ensuring the stream stays perfectly level and centered.
-
-#### Protocol Flow
+| Attribute | Specification |
+| :--- | :--- |
+| **Ingest Endpoint** | `POST http://100.111.91.101:18889/{RoomKey}/whip` |
+| **Headers** | `Content-Type: application/sdp` |
+| **Media Transport** | RTP over UDP port `18189` |
+| **Resolution** | `Res720p` ($1280 \times 720$) or `Res540p` ($960 \times 540$) |
+| **Bitrate Control** | Clamped to $1.5\text{ Mbps}$ (min $0.75\text{ Mbps}$) to prevent bufferbloat and latency |
+| **Framerate** | Fixed $30\text{ FPS}$ |
+| **Camera Stabilization** | Dynamically unparents `StreamCamera` from the drone body and attaches `DroneFollow.cs` |
+| **Session Teardown** | Captures WHIP `Location` header; sends HTTP `DELETE` to terminate active peer connection |
 
 ```mermaid
 sequenceDiagram
-    participant Unity as Unity (VR)
-    participant MTX as MediaMTX
-    participant Dash as Dashboard
+    participant Unity as Unity (Quest 3S)
+    participant MTX as MediaMTX (:18889)
+    participant Dash as Web Dashboard (:3001)
 
-    Unity->>Unity: Create RenderTexture (720p)
-    Unity->>Unity: Create RTCPeerConnection
-    Unity->>Unity: Add Video Track from RenderTexture
-    Unity->>Unity: Create SDP Offer
-    Unity->>MTX: POST /{streamName}/whip (SDP Offer)
-    MTX-->>Unity: 201 Created (SDP Answer)
-    Unity->>Unity: Set Remote Description
-    Note over Unity,MTX: Live WebRTC stream active
-
-    Dash->>MTX: POST /{streamName}/whep (SDP Offer)
+    Unity->>Unity: Create RenderTexture (720p, 30fps)
+    Unity->>Unity: Initialize RTCPeerConnection & VideoStreamTrack
+    Unity->>Unity: Generate SDP Offer (Vanilla ICE candidates)
+    Unity->>MTX: POST /{roomKey}/whip (application/sdp)
+    MTX-->>Unity: 201 Created (SDP Answer + Location Header)
+    Unity->>Unity: SetRemoteDescription(SDP Answer)
+    Note over Unity,MTX: Live Video RTP active over UDP 18189
+    
+    Dash->>MTX: POST /{roomKey}/whep (SDP Offer)
     MTX-->>Dash: 201 Created (SDP Answer)
-    Note over MTX,Dash: Dashboard receives live feed
+    Note over MTX,Dash: Instructor receives live feed
 ```
 
 ---
 
-## 9. Learning Analytics — xAPI Statements
+## 9. Learning Analytics - xAPI Statements
 
-All learning events are sent as **xAPI 1.0.3** statements to the Learning Record Store.
+All training events emit **xAPI 1.0.3** statements to the FastAPI LRS sink:
 
-**Script:** `xAPIManager.cs` · **Auth:** HTTP Basic (`LRS_AUTH_USER:LRS_AUTH_PASS`) · **Endpoint:** `POST {LRS_ENDPOINT}`
+| Attribute | Specification |
+| :--- | :--- |
+| **Endpoint** | `POST http://100.111.91.101:18000/xapi/statements` |
+| **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
+| **Retry Policy** | 10-second timeout; automatic retry after 2 seconds upon connection failure |
 
 ### Statement Structure
 
 ```json
 {
-  "actor": {
-    "mbox": "mailto:<username>@dronelab.xr",
-    "name": "<username>",
-    "objectType": "Agent"
-  },
-  "verb": {
-    "id": "<verbId>",
-    "display": { "en-US": "<verbDisplay>" }
-  },
-  "object": {
-    "id": "<activityId>",
-    "definition": {
-      "name": { "en-US": "<activityName>" },
-      "type": "http://adlnet.gov/expapi/activities/simulation"
+  "session_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "statement": {
+    "actor": {
+      "mbox": "mailto:student1@student.com",
+      "name": "Student One",
+      "objectType": "Agent"
     },
-    "objectType": "Activity"
+    "verb": {
+      "id": "http://adlnet.gov/expapi/verbs/progressed",
+      "display": { "en-US": "progressed" }
+    },
+    "object": {
+      "id": "http://dronelabxr/activities/drone-serious-game/mission-1/checkpoint",
+      "definition": {
+        "name": { "en-US": "Ring Checkpoint Passed" }
+      },
+      "objectType": "Activity"
+    }
   }
 }
 ```
 
 ### Complete xAPI Statement Catalog
 
-| Mission | Trigger                   | Verb          | Activity ID                      | Activity Name              |
-| ------- | ------------------------- | ------------- | -------------------------------- | -------------------------- |
-| Menu    | Mission selected          | `initialized` | `.../mission-<N>`                | Mission \<N\> Selected     |
-| All     | Mission scene loaded      | `launched`    | `.../mission-<N>`                | Mission \<N\> Started      |
-| 1       | Ring checkpoint passed    | `progressed`  | `.../mission-1/checkpoint`       | Ring Checkpoint Passed     |
-| 1       | Hover checkpoint passed   | `progressed`  | `.../mission-1/hover-checkpoint` | Hover Checkpoint Passed    |
-| 2       | Mission time elapsed      | `completed`   | `.../mission-2`                  | Mission 2 Completed        |
-| 3       | Waypoint placed on map    | `interacted`  | `.../mission-3/waypoint`         | Waypoint Placed            |
-| 3       | Flight plan launched      | `interacted`  | `.../mission-3/launch`           | Autonomous Flight Launched |
-| 3       | Flight plan finished      | `completed`   | `.../mission-3`                  | Mission 3 Completed        |
-| 4       | Question answered         | `answered`    | `.../mission-4/question-<N>`     | Quiz Question \<N\>        |
-| 4       | Quiz finished             | `completed`   | `.../mission-4`                  | Mission 4 Completed        |
-| 5       | Battery emergency fires   | `experienced` | `.../emergency`                  | Swarm Emergency Triggered  |
-| 5       | Emergency resolved (RTL)  | `interacted`  | `.../emergency`                  | Swarm Emergency Resolved   |
-| 5       | Emergency ignored (crash) | `failed`      | `.../emergency`                  | Swarm Emergency Ignored    |
-
-> [!NOTE]
-> All Activity IDs are prefixed with `http://<HOST>/activities/drone-serious-game/`.
+| Module | Event Trigger | Verb ID | Activity ID Suffix | Activity Display Name |
+| :--- | :--- | :--- | :--- | :--- |
+| **Menu** | Mission selected | `initialized` | `/mission-{N}` | Mission {N} Selected |
+| **All** | Scene loaded | `launched` | `/mission-{N}` | Mission {N} Started |
+| **Mission 1** | Ring gate passed | `progressed` | `/mission-1/checkpoint` | Ring Checkpoint Passed |
+| **Mission 1** | Hover zone passed | `progressed` | `/mission-1/hover-checkpoint` | Hover Checkpoint Passed |
+| **Mission 2** | Pursuit finished | `completed` | `/mission-2` | Mission 2 Completed |
+| **Mission 3** | Waypoint placed | `interacted` | `/mission-3/waypoint` | Added Waypoint |
+| **Mission 3** | Flight launched | `interacted` | `/mission-3/launch` | Autonomous Flight Launched |
+| **Mission 3** | Flight finished | `completed` | `/mission-3` | Mission 3 Completed |
+| **Mission 4** | Question answered | `answered` | `/mission-4/question-{N}` | Quiz Question {N} |
+| **Mission 4** | Quiz completed | `completed` | `/mission-4` | Mission 4 Completed |
+| **Mission 5** | Battery alarm fires | `experienced` | `/emergency` | Swarm Emergency Triggered |
+| **Mission 5** | Emergency RTL recall | `interacted` | `/emergency` | Swarm Emergency Resolved |
+| **Mission 5** | Emergency ignored (crash) | `failed` | `/emergency` | Swarm Emergency Ignored |
 
 ### xAPI Verb Reference
 
-| Verb ID                                      | Display     | ADL Standard |
-| -------------------------------------------- | ----------- | ------------ |
-| `http://adlnet.gov/expapi/verbs/initialized` | initialized | ✓            |
-| `http://adlnet.gov/expapi/verbs/launched`    | launched    | ✓            |
-| `http://adlnet.gov/expapi/verbs/progressed`  | progressed  | ✓            |
-| `http://adlnet.gov/expapi/verbs/interacted`  | interacted  | ✓            |
-| `http://adlnet.gov/expapi/verbs/completed`   | completed   | ✓            |
-| `http://adlnet.gov/expapi/verbs/answered`    | answered    | ✓            |
-| `http://adlnet.gov/expapi/verbs/experienced` | experienced | ✓            |
-| `http://adlnet.gov/expapi/verbs/failed`      | failed      | ✓            |
+All verbs adhere strictly to the ADL standard:
+- `http://adlnet.gov/expapi/verbs/initialized`
+- `http://adlnet.gov/expapi/verbs/launched`
+- `http://adlnet.gov/expapi/verbs/progressed`
+- `http://adlnet.gov/expapi/verbs/interacted`
+- `http://adlnet.gov/expapi/verbs/completed`
+- `http://adlnet.gov/expapi/verbs/answered`
+- `http://adlnet.gov/expapi/verbs/experienced`
+- `http://adlnet.gov/expapi/verbs/failed`
 
 ---
 
@@ -988,77 +952,89 @@ All learning events are sent as **xAPI 1.0.3** statements to the Learning Record
 
 **Script:** `TelemetryManager.cs` · **Interface:** `ITelemetryProvider`
 
-The telemetry system periodically polls all `ITelemetryProvider` components in the scene and sends their combined data to the backend.
+### WebSocket Connection and Protocol
 
-### Configuration
+Telemetry streams over dedicated WebSockets using native .NET `ClientWebSocket`:
+- **Endpoint:** `ws://100.111.91.101:18000/ws/telemetry?session_id={SessionId}&token={AccessToken}`
+- Connects asynchronously on session initialization, terminating cleanly on mission end.
 
-| Parameter      | Default    | Description                   |
-| -------------- | ---------- | ----------------------------- |
-| `sendInterval` | 1.0 second | Time between telemetry pushes |
+### Sub-Millisecond Background RTT Ping/Pong Loop (KPI1)
 
-### Endpoint
+To accurately measure network latency (KPI1) without frame-timing distortions:
+- A dedicated background task (`ReceiveLoop`) runs on a separate worker thread.
+- Upon receiving a server ping:
+  ```json
+  { "type": "ping", "seq": 42, "server_time": "..." }
+  ```
+- Immediately transmits a pong response directly from the background socket buffer without passing through Unity's main thread:
+  ```json
+  { "type": "pong", "seq": 42 }
+  ```
 
-|              | Details                         |
-| ------------ | ------------------------------- |
-| **Endpoint** | `POST {BASE_URL}/api/telemetry` |
-| **Headers**  | `Authorization: Bearer <token>` |
-| **Payload**  | See below                       |
+### Telemetry Frame Structure (1 Hz)
+
+Every second, `SendTelemetryFrame` calculates genuine rendering performance and spatial coordinates:
 
 ```json
 {
-  "sessionId": "<currentSessionId>",
-  "missionId": 1,
-  "timestamp": "2026-07-16T12:00:00.000Z",
-  "data": {
-    "position_x": "12.5",
-    "position_y": "8.3",
-    "position_z": "-4.1",
+  "session_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "client_ts": "2026-10-08T11:45:00.000Z",
+  "pos_x": 12.500,
+  "pos_y": 8.300,
+  "pos_z": -4.100,
+  "rot_x": 0.0000,
+  "rot_y": 0.7071,
+  "rot_z": 0.0000,
+  "rot_w": 0.7071,
+  "frame_rate": 89.9,
+  "battery_level": 95,
+  "event_type": "status",
+  "event_data": {
     "waypoints_added": "3",
     "distance_from_final": "12.50"
   }
 }
 ```
 
-### Telemetry Keys by Provider
+- `frame_rate`: Calculated honestly from actual frames rendered divided by elapsed real time.
+- `battery_level`: Hardware battery percentage from `SystemInfo.batteryLevel`.
+- `event_data`: Serialized key-value dictionary provided by any active `ITelemetryProvider`.
 
-> [!NOTE]
->
-> 1) `DroneController` does **not** implement `ITelemetryProvider` and emits no telemetry keys.
-> 2) `FollowMissionManager` does **not** implement `ITelemetryProvider` and emits no telemetry keys.
+### Telemetry Keys by Mission Provider
 
 #### AutonomousFlightController (Mission 3)
 
-| Key                   | Type   | Description                                      |
-| --------------------- | ------ | ------------------------------------------------ |
-| `waypoints_added`     | int    | Number of waypoints currently in the flight plan |
-| `distance_from_final` | string | Distance to the last target zone or waypoint (m) |
+| Key | Type | Description |
+| :--- | :--- | :--- |
+| `waypoints_added` | `int` | Number of waypoints currently plotted in the flight plan |
+| `distance_from_final` | `string` | Distance remaining to the final destination waypoint (m) |
 
 #### SwarmManager (Mission 5)
 
-| Key                   | Type   | Description                          |
-| --------------------- | ------ | ------------------------------------ |
-| `drone_1_state`       | string | Drone 1 state (e.g., "Scanning")     |
-| `drone_2_state`       | string | Drone 2 state                        |
-| `drone_3_state`       | string | Drone 3 state                        |
-| `drone_1_sector`      | string | Drone 1 assigned sector (-1 if none) |
-| `drone_2_sector`      | string | Drone 2 assigned sector              |
-| `drone_3_sector`      | string | Drone 3 assigned sector              |
-| `emergency_triggered` | string | "true" / "false"                     |
-| `emergency_resolved`  | string | "true" / "false"                     |
+| Key | Type | Description |
+| :--- | :--- | :--- |
+| `drone_1_state` | `string` | Operational state of Drone 1 |
+| `drone_2_state` | `string` | Operational state of Drone 2 |
+| `drone_3_state` | `string` | Operational state of Drone 3 |
+| `drone_1_sector` | `string` | Assigned sector for Drone 1 |
+| `drone_2_sector` | `string` | Assigned sector for Drone 2 |
+| `drone_3_sector` | `string` | Assigned sector for Drone 3 |
+| `emergency_triggered` | `string` | `"true"` or `"false"` |
+| `emergency_resolved` | `string` | `"true"` or `"false"` |
 
 ---
 
 ## 11. Grading Summary
 
-| Mission       | Formula                                                                           | Max Grade |
-| ------------- | --------------------------------------------------------------------------------- | --------- |
-| **Mission 1** | $(\text{Score}/\text{MaxScore}) \times 100 - \text{SecondsOver} \times 0.5$       | 100%      |
-| **Mission 2** | $\text{baseGrade (80)} + \text{timeBonus (0–20)}$                                 | 100%      |
-| **Mission 3** | $100 - \text{Zone Misses} \times \frac{100}{N} - \text{Extra Waypoints} \times 5$ | 100%      |
-| **Mission 4** | $\frac{\text{Correct Answers}}{\text{Total Questions}} \times 100$                | 100%      |
-| **Mission 5** | $100 - \text{TimePenalty (0–15)}$ if resolved; $100 - 35 = 65\%$ if crashed       | 100%      |
+| Mission | Mathematical Grading Formula | Parameters | Max Score |
+| :--- | :--- | :--- | :--- |
+| **Mission 1** | $\text{clamp}\left(\frac{\text{Score}}{\text{MaxScore}} \times 100 - \max(0, t - 60) \times 0.5,\; 0,\; 100\right)$ | $\text{MaxScore} = 10$, $\text{Target} = 60\text{s}$, $\text{Penalty} = 0.5\text{ pts/s}$ | 100% |
+| **Mission 2** | $\text{clamp}(80 + \text{TimeBonus},\; 0,\; 100)$ | $\text{Base} = 80\text{ pts}$, $\text{MaxBonus} = 20\text{ pts}$, $\text{Par} = 60\text{s}$, $\text{Max} = 120\text{s}$ | 100% |
+| **Mission 3** | $\text{clamp}\left(100 - \frac{100 \times \text{Misses}}{N} - 5 \times \text{ExtraWaypoints} - \text{OverTime},\; 0,\; 100\right)$ | $N = \text{Zones}$, $5\text{ pts/extra WP}$, $1\text{ pt/sec over}$ | 100% |
+| **Mission 4** | $\left( \frac{\text{Correct Answers}}{\text{Total Questions}} \right) \times 100$ | Standard percentage score | 100% |
+| **Mission 5** | $100 - \left( \frac{t_{\text{react}}}{10.0\text{s}} \times 15 \right)$ (Resolved) $\quad\|\quad$ $100 - 35 = 65\%$ (Crash) | $15\text{ pts max time penalty}$; $35\text{ pts flat crash penalty}$ | 100% |
 
-All grades are submitted via `SessionManager.EndSessionAndSubmitGrade(grade)` and stored in the backend learning session record.
+All grades are submitted via `SessionManager.EndSessionAndSubmitGrade(score, outcome)` and committed to the backend database.
 
 ---
 
@@ -1066,176 +1042,169 @@ All grades are submitted via `SessionManager.EndSessionAndSubmitGrade(grade)` an
 
 ### Directory Structure
 
-``` text
+```text
 Assets/Scripts/
 ├── Cameras/
-│   ├── DroneFollow.cs              # Third-person follow camera
-│   └── StreamCamera.cs             # Video streaming camera
+│   └── DroneFollow.cs              # Third-person smooth follow camera
 ├── Core/
-│   ├── DroneBorderControl.cs       # Flight boundary enforcement
-│   ├── DroneController.cs          # Flight physics & input
-│   ├── DroneEngineAudio.cs         # Engine sound effects
-│   └── GameManager.cs              # Singleton scene manager
+│   ├── DroneBorderControl.cs       # 3D boundary collision geofencing
+│   ├── DroneController.cs          # 6-DOF aerodynamic flight physics & multi-tier input
+│   ├── DroneEngineAudio.cs         # Dual-blended motor load & VR 3D spatial audio
+│   └── GameManager.cs              # Per-scene singleton score & time grading manager
+├── Editor/
+│   ├── SpriteProcessor.cs          # Editor sprite asset post-processor
+│   └── URPMaterialFixer.cs         # URP shader material repair utility
 ├── Menu/
-│   ├── Fancy3DButtons.cs           # Advanced VR 3D button
-│   ├── FancyButton.cs              # Simple VR button
-│   └── MainMenu.cs                 # Mission selection screen
+│   ├── Fancy3DButtons.cs           # Advanced tactile 3D button with depth spring animation
+│   ├── FancyButton.cs              # Simple XR interactable button
+│   └── MainMenu.cs                 # Curriculum hub selection screen with screen fader
 ├── Mission1/
-│   ├── HoverCheckpoint.cs          # Precision hover zone
-│   └── RingCheckpoint.cs           # Pass-through gate
+│   ├── HoverCheckpoint.cs          # Precision hover zone with AABB bounds checking & sky beacon
+│   └── RingCheckpoint.cs           # Aerial pass-through ring gate with sky beacon
 ├── Mission2/
-│   ├── DroneBorderControlMission2.cs  # Extended boundaries
-│   ├── EnemyDroneWayPoint.cs       # Enemy drone AI pathing
-│   ├── FollowMissionManager.cs     # Tracking + grading
-│   └── VRDroneFPV.cs               # First-person view feed
+│   ├── EnemyDroneWayPoint.cs       # Hostile drone AI pathing & waypoint speed control
+│   ├── FollowMissionManager.cs     # Surveillance state machine, in-place reset & grading
+│   └── VRDroneFPV.cs               # Anti-nausea FPV cockpit camera, horizon leveling & vignette
 ├── Mission3/
-│   ├── AutonomousFlightController.cs  # Flight execution + grading
-│   └── MapPlanner.cs               # Minimap waypoint placement
+│   ├── AutonomousFlightController.cs # Autonomous navigation execution, scan routines & telemetry
+│   └── MapPlanner.cs               # Minimap table raycast plotting & grid snapping
 ├── Mission4/
-│   ├── QuizDataModel.cs            # ScriptableObject data model
-│   └── QuizManager.cs              # Quiz flow controller
+│   ├── QuizDataModel.cs            # ScriptableObject data structure for quiz questions
+│   └── QuizManager.cs              # Quiz flow controller, answer validation & review timer
 ├── Mission5/
-│   ├── SwarmManager.cs             # Swarm pipeline + emergency
-│   └── SwarmUIController.cs        # Swarm VR UI controller
+│   ├── SwarmManager.cs             # 3-drone swarm pipeline, battery emergency & grading
+│   └── SwarmUIController.cs        # Tactical sector console & emergency RTL recall button
 ├── Network/
-│   ├── NetworkConfig.cs            # Static network settings
 │   ├── Login/
-│   │   ├── LoginManager.cs         # Authentication
-│   │   ├── SessionManager.cs       # Session lifecycle
-│   │   └── VRKeyboardFix.cs        # Quest keyboard fix
+│   │   ├── AuthManager.cs          # REST login authentication & JWT token management
+│   │   ├── NetworkConfig.cs        # Centralized server IP, ports, and endpoint URLs
+│   │   └── VRLoginManager.cs       # Standalone VR login screen with 1-button dev bypass
 │   └── PerMission/
-│       ├── ChatManager.cs          # WebSocket chat
-│       ├── ITelemetryProvider.cs    # Telemetry interface
-│       ├── TelemetryManager.cs     # Telemetry collection + send
-│       ├── VideoStreamManager.cs   # WebRTC WHIP streaming
-│       └── xAPIManager.cs          # xAPI statement sender
+│       ├── ChatManager.cs          # Socket.IO v4 real-time text communications
+│       ├── ITelemetryProvider.cs   # Interface for mission-specific telemetry dictionaries
+│       ├── SessionManager.cs       # Session lifecycle (POST create / PATCH grade submit)
+│       ├── TelemetryManager.cs     # WebSocket telemetry streaming & background RTT ping-pong
+│       ├── VideoStreamManager.cs   # WebRTC WHIP H.264 video streaming to MediaMTX
+│       └── xAPIManager.cs          # Experience API (xAPI 1.0.3) statement dispatcher
 └── XR/
-    ├── WristChatSetup.cs           # Wrist-mounted chat canvas
-    └── XRCleanup.cs                # XR component cleanup
+    ├── VRHapticFeedback.cs         # Universal static tactile feedback API for Meta Quest
+    ├── VRMissionBriefing.cs        # Universal holographic pre-flight briefing & simulation freeze
+    ├── VRScreenFader.cs            # Persistent comfort screen fader (fade to black)
+    ├── WristChatSetup.cs           # Left-wrist chat HUD canvas anchoring
+    ├── XRCleanup.cs                # Scene transition tracking cleanup
+    └── XRPerformanceOptimizer.cs   # Quest 3S 90 FPS lock, shadow clamp & city prop distance culling
 ```
 
-### API Endpoint Summary
+### API Endpoint and Service Port Reference
 
-| Endpoint                 | Method    | Purpose                           | Auth       |
-| ------------------------ | --------- | --------------------------------- | ---------- |
-| `/api/auth/login`        | POST      | User login                        | None       |
-| `/api/sessions`          | POST      | Create learning session           | Bearer JWT |
-| `/api/sessions/:id/end`  | PUT       | End session + submit grade        | Bearer JWT |
-| `/api/telemetry`         | POST      | Submit telemetry data             | Bearer JWT |
-| `/api/chat/:sessionId`   | GET       | Get chat history                  | Bearer JWT |
-| `/data/xAPI/statements`  | POST      | Submit xAPI statement             | Basic Auth |
-| `/{streamName}/whip`     | POST      | WebRTC video ingest (port 8889)   | None       |
-| `/{streamName}/whep`     | POST      | WebRTC video playback (port 8889) | None       |
-| `ws://host:3000/ws/chat` | WebSocket | Real-time chat                    | —          |
+All services operate on the `dlxrapitest` server (`100.111.91.101`):
+
+| Endpoint URL / Path | Port | Protocol | Method / Event | Function | Authorization |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `http://HOST:18000/auth/login` | 18000 | HTTP | POST | User authentication | None |
+| `http://HOST:18000/api/sessions` | 18000 | HTTP | POST | Create training session | Bearer JWT |
+| `http://HOST:18000/api/sessions/{id}` | 18000 | HTTP | PATCH | End session & submit grade | Bearer JWT |
+| `http://HOST:18000/xapi/statements` | 18000 | HTTP | POST | Emit xAPI 1.0.3 statement | Bearer JWT |
+| `ws://HOST:18000/ws/telemetry` | 18000 | WebSocket | Duplex | 1 Hz telemetry stream & RTT ping | Token query param |
+| `http://HOST:15000` | 15000 | Socket.IO v4 | WebSocket | Join room & chat messaging | Handshake token |
+| `http://HOST:18889/{roomKey}/whip` | 18889 | HTTP | POST | WebRTC WHIP video ingest | None |
+| `http://HOST:18889/{roomKey}/whep` | 18889 | HTTP | POST | WebRTC WHEP video playback | None |
+| `rtp://HOST:18189` | 18189 | UDP | RTP | Raw WebRTC media stream | Negotiated SDP |
+| `http://HOST:18080` | 18080 | HTTP | Web | Moodle student portal | LMS session |
+| `http://HOST:3001` | 3001 | HTTP | Web | Instructor monitoring dashboard | Dashboard login |
 
 ---
 
-## 13. Project Setup & Build Configuration
-
-To build this project from source, you must configure the Unity Editor and project settings correctly for the Meta Quest 3S.
+## 13. Project Setup and Build Configuration
 
 ### 13.1 Unity Version Requirements
 
-- **Unity Version:** Unity 6.3 LTS (6000.3.20f1)
-- **Required Module:** Android Build Support (including OpenJDK, Android SDK & NDK Tools)
+- **Unity Version:** Unity 6.3 LTS (`6000.3.20f1`)
+- **Target Platform:** Android (Meta Quest 3S)
+- **Required Modules:** Android Build Support, Android SDK & NDK Tools, OpenJDK
 
 ### 13.2 Required Packages
 
-Ensure the following packages are installed via the Package Manager:
-
-- **XR Interaction Toolkit (3.3.1):** Core framework for VR interactions.
-- **OpenXR Plugin (1.17.0):** The XR runtime for Meta Quest.
-- **Unity WebRTC (3.0.0):** Required for the live video streaming system.
-- **Socket.IO for Unity:** Required for the real-time chat system.
+- **XR Interaction Toolkit (3.3.1):** Core VR interaction framework.
+- **OpenXR Plugin (1.17.0):** OpenXR runtime for Meta Quest.
+- **Unity WebRTC (3.0.0):** Hardware-accelerated video streaming.
+- **SocketIOClient (EngineIO v4):** Real-time text communications.
+- **Unity Input System (1.13.1):** Action-based multi-platform input.
+- **Universal RP (17.0.3):** Mobile-optimized render pipeline.
 
 ### 13.3 Player Settings (Meta Quest Target)
 
-In `Edit > Project Settings > Player > Android Tab`:
-
+In `ProjectSettings/ProjectSettings.asset` and Player Settings:
 - **Scripting Backend:** IL2CPP
 - **Target Architecture:** ARM64 (disable ARMv7)
-- **Minimum API Level:** Android 10.0 (API Level 29)
-- **Target API Level:** Automatic (highest installed)
-
-In `Edit > Project Settings > XR Plug-in Management`:
-
-- Under the **Android tab**, check **OpenXR**.
-- Under **OpenXR > Interaction Profiles**, add the **Oculus Touch Controller Profile**.
+- **Target Frame Rate:** 90 FPS
+- **Texture Compression:** ASTC
+- **XR Plug-in Management:** OpenXR enabled under Android tab with **Oculus Touch Controller Profile** active.
 
 ---
 
 ## 14. Deployment Pipeline (Meta Quest 3S)
 
-To deploy the game rapidly without running Unity on the deployment server, the project uses the ORO Testbed as an ADB Deployment Bridge. This provides a custom, remote CI/CD pipeline for VR development.
+To deploy builds without running the heavy Unity Editor on remote machines, the project utilizes an Android Debug Bridge (ADB) deployment bridge on the ORO Testbed.
 
 ### Step 1: One-Time Bridge Setup
 
-Run this script on the ORO Testbed to install Android Debug Bridge (ADB) and grant USB permissions. Log out and back into the SSH session afterward for permissions to take effect.
+Run on the ORO Testbed to install ADB and grant USB permissions:
 
-``` bash
+```bash
 #!/bin/bash
-echo "=========================================="
-echo "Setting up ADB Deployment Bridge"
-echo "=========================================="
-
 echo "Installing ADB..."
 sudo apt update
 sudo apt install -y android-tools-adb android-tools-fastboot
-
-echo "Granting USB permissions..."
 sudo usermod -aG plugdev $USER
-
-echo "Setup Complete! Re-login for USB permissions to apply."
+echo "Setup complete! Re-login to apply group permissions."
 ```
 
 ### Step 2: First-Time Connection Check
 
-1. Connect the Meta Quest 3S to the ORO Testbed via USB-C.
-2. Put the headset on (wake it up).
-3. In the SSH terminal, run `adb devices`.
-4. In the headset, accept the prompt: **"Allow USB Debugging from this computer? (Always allow)"**.
-5. The terminal should list `device` next to the serial number.
+1. Connect the Meta Quest 3S to the deployment host via USB-C.
+2. Put the headset on and accept the prompt: **"Allow USB Debugging from this computer? (Always allow)"**.
+3. Verify connection via `adb devices`.
 
 ### Step 3: Deployment Script
 
-Save this script as `push_to_quest.sh` on the ORO Testbed (`chmod +x push_to_quest.sh`):
+Saved as `push_to_quest.sh` on the deployment host:
 
-``` bash
+```bash
 #!/bin/bash
-
-# --- CONFIGURATION ---
-APK_NAME="Mission3.apk" 
-PACKAGE_NAME="gr.uop.DroneLabXR" 
+APK_NAME="DroneLabXR.apk"
+PACKAGE_NAME="gr.uop.DroneLabXR"
 ACTIVITY_NAME="com.unity3d.player.UnityPlayerActivity"
-# ---------------------
-
-echo "Pushing $APK_NAME to Meta Quest..."
 
 if [ ! -f "$APK_NAME" ]; then
-    echo "ERROR: Cannot find $APK_NAME! Did you SFTP it?"
+    echo "ERROR: Cannot find $APK_NAME! Upload it via SFTP first."
     exit 1
 fi
 
+echo "Installing $APK_NAME on Meta Quest..."
 adb install -r "$APK_NAME"
 if [ $? -ne 0 ]; then
     echo "ERROR: Installation failed."
     exit 1
 fi
 
-echo "Launching game in headset..."
+echo "Launching application in headset..."
 adb shell am start -n "$PACKAGE_NAME/$ACTIVITY_NAME"
-echo "SUCCESS! Put your headset on."
+echo "SUCCESS! Simulation is running."
 ```
 
 ### The Deployment Workflow
 
-1. **On your Laptop:** Hit "Build" in Unity to generate the `.apk`.
-2. **On your Laptop:** Run `sftp user@oro-testbed` and `put Mission3.apk`.
-3. **On your Laptop:** SSH into the ORO Testbed and execute `./push_to_quest.sh`.
+```mermaid
+graph LR
+    BUILD[Unity Editor: Build APK] --> SFTP[SFTP APK to Testbed]
+    SFTP --> DEPLOY[Execute push_to_quest.sh]
+    DEPLOY --> QUEST[Simulation Runs on Quest 3S]
+```
 
 ---
 
-> **Document Version:** 1.0
-> **Last Updated:** July 2026
-> **Engine:** Unity 6.3 LTS (6000.3.20f1)
-> **Target Platform:** Meta Quest 3S (Android)
+> **Document Version:** 2.0 (Post-Revamp Release)  
+> **Last Updated:** October 2026  
+> **Engine:** Unity 6.3 LTS (6000.3.20f1)  
+> **Target Hardware:** Meta Quest 3S (Snapdragon XR2 Gen 2, Standalone Android ARM64)
