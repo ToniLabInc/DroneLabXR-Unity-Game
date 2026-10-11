@@ -1,6 +1,6 @@
 # DroneLabXR
 
-[![Unity](https://img.shields.io/badge/Unity-6.3%20LTS%20(6000.3.20f1)-black?style=for-the-badge&logo=unity)](https://unity.com/)
+[![Unity](https://img.shields.io/badge/Unity-6.3%20LTS%20(6000.3.25f1)-black?style=for-the-badge&logo=unity)](https://unity.com/)
 [![Target](https://img.shields.io/badge/Platform-Meta%20Quest%203S%20%2F%20VR-0081FB?style=for-the-badge&logo=meta)](https://www.meta.com/quest/)
 [![XR](https://img.shields.io/badge/XR-OpenXR%20%2F%20XRI%203.0-purple?style=for-the-badge)](https://docs.unity3d.com/Packages/com.unity.xr.interaction.toolkit@latest)
 [![Streaming](https://img.shields.io/badge/Video-WebRTC%20WHIP-red?style=for-the-badge)](https://github.com/bluenviron/mediamtx)
@@ -66,7 +66,7 @@ DroneLabXR delivers a hands-on, progressive flight curriculum combined with real
 
 | Layer | Technology | Details |
 | --- | --- | --- |
-| **Engine** | Unity 6.3 LTS (`6000.3.20f1`) | URP, Android Build Target |
+| **Engine** | Unity 6.3 LTS (`6000.3.25f1`) | URP, Android Build Target |
 | **XR Framework** | XR Interaction Toolkit 3.0 / OpenXR | Meta Quest 3S |
 | **Video Streaming** | Unity WebRTC (`3.0.0`) + MediaMTX | WHIP Ingest (720p / 2 Mbps) |
 | **Networking & Chat** | SocketIOClient / ClientWebSocket | Asynchronous threaded messaging |
@@ -78,7 +78,7 @@ DroneLabXR delivers a hands-on, progressive flight curriculum combined with real
 
 ### 1. Prerequisites
 
-- **Unity 6.3 LTS** (`6000.3.20f1`) with **Android Build Support** (OpenJDK + Android SDK/NDK).
+- **Unity 6.3 LTS** (`6000.3.25f1`) with **Android Build Support** (OpenJDK + Android SDK/NDK).
 - **Meta Quest 3S** with Developer Mode enabled.
 - Backend services running (Backend REST API, Socket.IO Chat server, and MediaMTX).
 

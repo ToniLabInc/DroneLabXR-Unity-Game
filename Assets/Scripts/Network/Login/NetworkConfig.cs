@@ -8,7 +8,7 @@ using UnityEngine;
 public static class NetworkConfig
 {
     // The single active server IP (dlxrapitest)
-    public const string HOST = "100.111.91.101";
+    public const string HOST = "100.117.150.82";
     public const string MEDIAMTX_HOST = "100.111.91.101";
 
     public static void SetHost(string newHost)

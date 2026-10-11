@@ -75,8 +75,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VideoStreamManager
   streamCamera: {fileID: 0}
-  streamResolution: 0
-  targetBitrateMbps: 1.5
+  streamResolution: 1
+  targetBitrateMbps: 2
   targetFPS: 30
 --- !u!114 &7091371158766802261
 MonoBehaviour:
@@ -103,4 +103,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TelemetryManager
   sendInterval: 1.5
-  simulateHeavySensors: 0

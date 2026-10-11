@@ -1,7 +1,7 @@
 # DroneLabXR — Technical Documentation
 
 > **Work Package Deliverable — Serious Game Development**
-> Unity 6.3 LTS (6000.3.20f1) · Meta Quest 3S · XR Interaction Toolkit (3.3.1)
+> Unity 6.3 LTS (6000.3.25f1) · Meta Quest 3S · XR Interaction Toolkit (3.3.1)
 
 ---
 
@@ -194,7 +194,7 @@ graph TB
 
 | Component | Technology | Version / Specification | Role in Architecture |
 | :--- | :--- | :--- | :--- |
-| **Game Engine** | Unity | 6000.3.20f1 (Unity 6.3 LTS) | Core simulation engine and rendering pipeline |
+| **Game Engine** | Unity | 6000.3.25f1 (Unity 6.3 LTS) | Core simulation engine and rendering pipeline |
 | **Target Hardware** | Meta Quest 3S | Snapdragon XR2 Gen 2, Android ARM64 | Standalone head-mounted display deployment target |
 | **Render Pipeline** | Universal RP (URP) | 17.0.3 (Mobile RP Asset) | Single-pass instanced mobile forward rendering |
 | **XR Framework** | XR Interaction Toolkit | 3.3.1 | VR controller tracking, interactables, and input bindings |
@@ -1119,7 +1119,7 @@ All services operate on the `dlxrapitest` server (`100.111.91.101`):
 
 ### 13.1 Unity Version Requirements
 
-- **Unity Version:** Unity 6.3 LTS (`6000.3.20f1`)
+- **Unity Version:** Unity 6.3 LTS (`6000.3.25f1`)
 - **Target Platform:** Android (Meta Quest 3S)
 - **Required Modules:** Android Build Support, Android SDK & NDK Tools, OpenJDK
 
@@ -1206,5 +1206,5 @@ graph LR
 
 > **Document Version:** 2.0 (Post-Revamp Release)  
 > **Last Updated:** October 2026  
-> **Engine:** Unity 6.3 LTS (6000.3.20f1)  
+> **Engine:** Unity 6.3 LTS (6000.3.25f1)  
 > **Target Hardware:** Meta Quest 3S (Snapdragon XR2 Gen 2, Standalone Android ARM64)
