@@ -7254,6 +7254,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: NetworkManagers
       objectReference: {fileID: 0}
+    - target: {fileID: 3652636103227731287, guid: 33853b44d86e62ae5adc40b5a9127205, type: 3}
+      propertyPath: currentMissionId
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6252904084954322336, guid: 33853b44d86e62ae5adc40b5a9127205, type: 3}
       propertyPath: chatDisplay
       value: 

@@ -74,6 +74,13 @@ public class FollowMissionManager : MonoBehaviour
     [Tooltip("Take longer than this time and you get NO bonus")]
     public float maxTimeSeconds = 120f;
     
+    [Header("Autopilot / Automation")]
+    [Tooltip("If true, the player drone will automatically chase and shadow the enemy drone.")]
+    public bool autoPlayMission = false;
+
+    private Coroutine autopilotCoroutine;
+    public bool isAutopilotActive { get; private set; } = false;
+
     // Secretly track when the mission starts
     private float _missionStartTime;
     
@@ -198,6 +205,16 @@ public class FollowMissionManager : MonoBehaviour
                 TriggerFail("Manual Restart");
                 return;
             }
+
+            // Automation shortcuts: 'P' to toggle full Autopilot chase, 'O' / F10 for Instant Auto-Complete
+            if (kb.pKey.wasPressedThisFrame)
+            {
+                ToggleAutopilot();
+            }
+            if (kb.oKey.wasPressedThisFrame || kb.f10Key.wasPressedThisFrame)
+            {
+                InstantComplete();
+            }
         }
 
         if (gp != null && gp.buttonEast.wasPressedThisFrame)
@@ -254,6 +271,11 @@ public class FollowMissionManager : MonoBehaviour
         VRHapticFeedback.Click();
 
         Debug.Log("[FollowMissionManager] Mission started: follow the enemy drone!");
+
+        if (autoPlayMission)
+        {
+            StartAutopilot();
+        }
     }
 
     private void HandleRangeTracking(bool playerInRange)
@@ -344,7 +366,10 @@ public class FollowMissionManager : MonoBehaviour
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
-            session.EndSessionAndSubmitGrade(finalGrade, "completed"); 
+            session.EndSessionAndSubmitGrade(finalGrade, "completed", () =>
+            {
+                VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+            }); 
         }
         else
         {
@@ -379,8 +404,19 @@ public class FollowMissionManager : MonoBehaviour
     {
         yield return new WaitForSeconds(restartDelay);
 
-        // Always reload the entire scene to cleanly restart the entire mission (drone, enemy, HUD, triggers)
-        VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
+        SessionManager session = FindFirstObjectByType<SessionManager>();
+        if (session != null)
+        {
+            // End session cleanly with "aborted" outcome before reloading the scene (KPI4/KPI5)
+            session.EndSessionAndSubmitGrade(0f, "aborted", () =>
+            {
+                VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
+            });
+        }
+        else
+        {
+            VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
+        }
     }
 
     private void ResetInPlace()
@@ -470,12 +506,16 @@ public class FollowMissionManager : MonoBehaviour
         SessionManager session = FindFirstObjectByType<SessionManager>();
         if (session != null)
         {
-            // Submit abort in background
-            session.EndSessionAndSubmitGrade(0f, "aborted"); 
+            // Submit abort to backend, then transition cleanly upon completion
+            session.EndSessionAndSubmitGrade(0f, "aborted", () =>
+            {
+                VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+            }); 
         }
-
-        // Always guarantee smooth fade out and immediate transition to menu
-        VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+        else
+        {
+            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+        }
     }
     
     // ─────────────────────────────────────────────
@@ -488,5 +528,106 @@ public class FollowMissionManager : MonoBehaviour
 
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(enemyDrone.position, maxFollowDistance);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Mission 2 Automation & Autopilot System
+    // ─────────────────────────────────────────────
+
+    public void ToggleAutopilot()
+    {
+        if (isAutopilotActive) StopAutopilot();
+        else StartAutopilot();
+    }
+
+    public void StartAutopilot()
+    {
+        if (isAutopilotActive) return;
+        isAutopilotActive = true;
+        autopilotCoroutine = StartCoroutine(AutopilotRoutine());
+    }
+
+    public void StopAutopilot()
+    {
+        if (!isAutopilotActive) return;
+        isAutopilotActive = false;
+        if (autopilotCoroutine != null)
+        {
+            StopCoroutine(autopilotCoroutine);
+            autopilotCoroutine = null;
+        }
+
+        if (playerDrone != null)
+        {
+            var dc = playerDrone.GetComponent<DroneController>();
+            if (dc != null) dc.SetFlightEnabled(true);
+            var rb = playerDrone.GetComponent<Rigidbody>();
+            if (rb != null) rb.isKinematic = false;
+        }
+
+        if (statusText != null) statusText.text = "Autopilot Disengaged. Manual control restored.";
+    }
+
+    public void InstantComplete()
+    {
+        Debug.Log("[FollowMissionManager] Instant Complete requested!");
+        if (isAutopilotActive) StopAutopilot();
+        TriggerSuccess();
+    }
+
+    private IEnumerator AutopilotRoutine()
+    {
+        Debug.Log("[FollowMissionManager] Mission 2 Autopilot activated: shadowing enemy drone!");
+        if (statusText != null) statusText.text = "[AUTOPILOT ACTIVE]\nShadowing target drone...";
+
+        if (playerDrone == null || enemyDrone == null)
+        {
+            isAutopilotActive = false;
+            yield break;
+        }
+
+        var dc = playerDrone.GetComponent<DroneController>();
+        if (dc != null)
+        {
+            dc.SetFlightEnabled(false);
+        }
+
+        // Switch to 3rd-person chase camera if available
+        VRDroneFPV fpv = FindFirstObjectByType<VRDroneFPV>();
+        if (fpv != null)
+        {
+            fpv.perspective = VRDroneFPV.CameraPerspective.ThirdPersonChase;
+        }
+
+        var rb = playerDrone.GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        while (State == MissionState.Active && enemyDrone != null && playerDrone != null)
+        {
+            float targetSpeed = enemyDroneWaypoint != null ? enemyDroneWaypoint.speed : 8f;
+            float followSpeed = targetSpeed * 1.5f;
+
+            // Maintain smooth 6 meters behind target drone and 1.2m above
+            Vector3 desiredPos = enemyDrone.position - enemyDrone.forward * 6f + Vector3.up * 1.2f;
+
+            playerDrone.position = Vector3.MoveTowards(playerDrone.position, desiredPos, followSpeed * Time.deltaTime);
+
+            Vector3 lookTarget = enemyDrone.position - playerDrone.position;
+            if (lookTarget.sqrMagnitude > 0.1f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(lookTarget);
+                playerDrone.rotation = Quaternion.Slerp(playerDrone.rotation, targetRot, 6f * Time.deltaTime);
+            }
+
+            yield return null;
+        }
+
+        if (rb != null) rb.isKinematic = false;
+        isAutopilotActive = false;
     }
 }

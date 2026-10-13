@@ -17,6 +17,13 @@ public class GameManager : MonoBehaviour
     [Tooltip("How many percentage points they lose per extra second")]
     public float penaltyPerSecondOver = 0.5f; 
     
+    [Header("Autopilot / Automation")]
+    [Tooltip("If true, the drone will automatically fly through all zones and rings on mission start.")]
+    public bool autoPlayMission = false;
+
+    private Coroutine autopilotCoroutine;
+    public bool isAutopilotActive { get; private set; } = false;
+
     // This will secretly track how long they've been playing
     private float missionStartTime;
     
@@ -48,6 +55,11 @@ public class GameManager : MonoBehaviour
         {
             Debug.LogError("GameManager: maxScore must be greater than 0! Defaulting to 1.");
             maxScore = 1;
+        }
+
+        if (autoPlayMission)
+        {
+            StartAutopilot();
         }
     }
 
@@ -103,7 +115,7 @@ public class GameManager : MonoBehaviour
         
         if (session != null)
         {
-            session.EndSessionAndSubmitGrade(finalGrade, "completed");
+            session.EndSessionAndSubmitGrade(finalGrade, "completed", () => VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f));
         }
         else
         {
@@ -125,6 +137,16 @@ public class GameManager : MonoBehaviour
         {
             if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
                 exitRequested = true;
+
+            // Automation shortcuts: 'P' to toggle full Autopilot flight, 'O' / F10 for Instant Auto-Complete
+            if (kb.pKey.wasPressedThisFrame)
+            {
+                ToggleAutopilot();
+            }
+            if (kb.oKey.wasPressedThisFrame || kb.f10Key.wasPressedThisFrame)
+            {
+                InstantComplete();
+            }
         }
 
         if (gp != null && gp.buttonEast.wasPressedThisFrame)
@@ -201,7 +223,184 @@ public class GameManager : MonoBehaviour
         float finalGrade = CalculateGrade();
         
         SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "aborted");
+        if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "aborted", () => VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f));
         else VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Mission 1 Automation & Autopilot System
+    // ─────────────────────────────────────────────
+
+    public void ToggleAutopilot()
+    {
+        if (isAutopilotActive) StopAutopilot();
+        else StartAutopilot();
+    }
+
+    public void StartAutopilot()
+    {
+        if (isAutopilotActive) return;
+        isAutopilotActive = true;
+        autopilotCoroutine = StartCoroutine(AutopilotRoutine());
+    }
+
+    public void StopAutopilot()
+    {
+        if (!isAutopilotActive) return;
+        isAutopilotActive = false;
+        if (autopilotCoroutine != null)
+        {
+            StopCoroutine(autopilotCoroutine);
+            autopilotCoroutine = null;
+        }
+
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player != null)
+        {
+            var dc = player.GetComponent<DroneController>();
+            if (dc != null) dc.SetFlightEnabled(true);
+            var rb = player.GetComponent<Rigidbody>();
+            if (rb != null) rb.isKinematic = false;
+        }
+
+        ShowInstruction("Autopilot Disengaged. Manual control restored.");
+    }
+
+    public void InstantComplete()
+    {
+        Debug.Log("[GameManager] Instant Complete requested!");
+        if (isAutopilotActive) StopAutopilot();
+        currentScore = maxScore;
+        LevelComplete();
+    }
+
+    private System.Collections.IEnumerator AutopilotRoutine()
+    {
+        Debug.Log("[GameManager] Mission 1 Autopilot activated!");
+        ShowInstruction("[AUTOPILOT ENGAGED]\nPreparing flight path...");
+
+        yield return new WaitForSeconds(1.0f);
+
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            Debug.LogWarning("[Autopilot] Could not find GameObject with tag 'Player'!");
+            isAutopilotActive = false;
+            yield break;
+        }
+
+        var dc = player.GetComponent<DroneController>();
+        if (dc != null)
+        {
+            dc.SetFlightEnabled(false);
+            dc.useGamepad = true; // Automatically activates 3rd-person chase camera!
+        }
+
+        Rigidbody rb = player.GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+
+        float flightSpeed = 8.5f;
+
+        // Phase 1: Complete all HoverCheckpoints (Zones)
+        var zones = FindObjectsByType<HoverCheckpoint>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        System.Array.Sort(zones, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+
+        int zoneIndex = 1;
+        foreach (var zone in zones)
+        {
+            if (zone == null) continue;
+
+            // Wait until this zone becomes active
+            while (!zone.gameObject.activeInHierarchy)
+            {
+                yield return null;
+            }
+
+            Vector3 targetPos = zone.transform.position;
+            var boxCol = zone.GetComponent<BoxCollider>();
+            if (boxCol != null) targetPos = boxCol.bounds.center;
+
+            ShowInstruction($"[AUTOPILOT: {zoneIndex++}/{zones.Length}]\nNavigating to {zone.name}...");
+
+            while (Vector3.Distance(player.transform.position, targetPos) > 0.4f)
+            {
+                player.transform.position = Vector3.MoveTowards(player.transform.position, targetPos, flightSpeed * Time.deltaTime);
+                Vector3 flatDir = targetPos - player.transform.position;
+                flatDir.y = 0;
+                if (flatDir.sqrMagnitude > 0.01f)
+                {
+                    player.transform.rotation = Quaternion.Slerp(player.transform.rotation, Quaternion.LookRotation(flatDir), 6f * Time.deltaTime);
+                }
+                yield return null;
+            }
+
+            ShowInstruction($"[AUTOPILOT]\nHovering in {zone.name}...");
+
+            // Stay centered until the required hover time completes and the zone deactivates
+            while (zone.gameObject.activeInHierarchy)
+            {
+                player.transform.position = Vector3.MoveTowards(player.transform.position, targetPos, 1.5f * Time.deltaTime);
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(0.4f);
+        }
+
+        // Phase 2: Complete all RingCheckpoints
+        GameObject ringsParent = GameObject.Find("Rings");
+        if (ringsParent != null && !ringsParent.activeInHierarchy)
+        {
+            ringsParent.SetActive(true);
+        }
+
+        var rings = FindObjectsByType<RingCheckpoint>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        System.Array.Sort(rings, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+
+        int ringIndex = 1;
+        foreach (var ring in rings)
+        {
+            if (ring == null) continue;
+
+            while (!ring.gameObject.activeInHierarchy)
+            {
+                yield return null;
+            }
+
+            Vector3 ringPos = ring.transform.position;
+            ShowInstruction($"[AUTOPILOT]\nFlying through Ring {ringIndex++}/{rings.Length}...");
+
+            // Fly into ring center
+            while (Vector3.Distance(player.transform.position, ringPos) > 0.3f)
+            {
+                player.transform.position = Vector3.MoveTowards(player.transform.position, ringPos, flightSpeed * Time.deltaTime);
+                Vector3 dir = ringPos - player.transform.position;
+                dir.y = 0;
+                if (dir.sqrMagnitude > 0.01f)
+                {
+                    player.transform.rotation = Quaternion.Slerp(player.transform.rotation, Quaternion.LookRotation(dir), 6f * Time.deltaTime);
+                }
+                yield return null;
+            }
+
+            // Punch through ring
+            Vector3 throughPos = ringPos + ring.transform.forward * 2.5f;
+            while (Vector3.Distance(player.transform.position, throughPos) > 0.3f)
+            {
+                player.transform.position = Vector3.MoveTowards(player.transform.position, throughPos, flightSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(0.2f);
+
+            if (currentScore >= maxScore) break;
+        }
+
+        if (rb != null) rb.isKinematic = false;
+        isAutopilotActive = false;
     }
 }

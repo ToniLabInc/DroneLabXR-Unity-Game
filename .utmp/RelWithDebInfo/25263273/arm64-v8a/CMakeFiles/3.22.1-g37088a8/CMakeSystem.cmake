@@ -1,9 +1,9 @@
-set(CMAKE_HOST_SYSTEM "Linux-7.2.2-1-cachyos")
+set(CMAKE_HOST_SYSTEM "Linux-7.2.9-2-cachyos")
 set(CMAKE_HOST_SYSTEM_NAME "Linux")
-set(CMAKE_HOST_SYSTEM_VERSION "7.2.2-1-cachyos")
+set(CMAKE_HOST_SYSTEM_VERSION "7.2.9-2-cachyos")
 set(CMAKE_HOST_SYSTEM_PROCESSOR "x86_64")
 
-include("/home/bill/Unity/Hub/Editor/6000.3.20f1/Editor/Data/PlaybackEngines/AndroidPlayer/NDK/build/cmake/android.toolchain.cmake")
+include("/home/bill/Unity/Hub/Editor/6000.3.25f1/Editor/Data/PlaybackEngines/AndroidPlayer/NDK/build/cmake/android.toolchain.cmake")
 
 set(CMAKE_SYSTEM "Android-1")
 set(CMAKE_SYSTEM_NAME "Android")

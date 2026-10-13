@@ -38,9 +38,46 @@ public class SessionManager : MonoBehaviour
         public string id; // The backend returns a UUID
     }
 
+    private bool isSessionClosing = false;
+
+    private void Awake()
+    {
+        ResolveMissionIdFromScene();
+    }
+
+    private void ResolveMissionIdFromScene()
+    {
+        string sceneName = SceneManager.GetActiveScene().name;
+        if (string.IsNullOrEmpty(sceneName)) return;
+
+        if (sceneName.IndexOf("Mission1", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            currentMissionId = 1;
+        }
+        else if (sceneName.IndexOf("Mission2", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            currentMissionId = 2;
+        }
+        else if (sceneName.IndexOf("Mission3", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            currentMissionId = 3;
+        }
+        else if (sceneName.IndexOf("Mission4", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            currentMissionId = 4;
+        }
+        else if (sceneName.IndexOf("Mission5", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            currentMissionId = 5;
+        }
+        Debug.Log($"[SessionManager] Detected Active Scene '{sceneName}' -> currentMissionId = {currentMissionId}");
+    }
+
     // Run this the moment the level loads
     private void Start()
     {
+        ResolveMissionIdFromScene();
+
         // Double check they actually logged in before loading this scene
         if (string.IsNullOrEmpty(AuthManager.UserId))
         {
@@ -49,7 +86,7 @@ public class SessionManager : MonoBehaviour
             return;
         }
 
-        Debug.Log("Starting Boot Sequence: Creating Session...");
+        Debug.Log($"Starting Boot Sequence: Creating Session for Mission {currentMissionId}...");
         StartCoroutine(CreateGameSession());
     }
 
@@ -122,21 +159,29 @@ public class SessionManager : MonoBehaviour
         public float score;
     }
 
-    // Call this when the mission ends (supports outcome: "completed", "failed", "aborted")
-    public void EndSessionAndSubmitGrade(float finalScore, string outcome = "completed")
+    // Call this when the mission ends (supports outcome: "completed", "failed", "aborted", with optional transition callback)
+    public void EndSessionAndSubmitGrade(float finalScore, string outcome = "completed", Action onComplete = null)
     {
-        if (string.IsNullOrEmpty(SessionId))
+        if (isSessionClosing)
         {
-            Debug.LogError("Cannot submit grade: No active session found.");
-            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+            Debug.LogWarning("[SessionManager] Session close already in progress. Ignoring duplicate request.");
             return;
         }
 
+        if (string.IsNullOrEmpty(SessionId))
+        {
+            Debug.LogError("Cannot submit grade: No active session found.");
+            if (onComplete != null) onComplete();
+            else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+            return;
+        }
+
+        isSessionClosing = true;
         Debug.Log($"Mission Ending. Outcome: {outcome}, score: {finalScore}");
-        StartCoroutine(SubmitGradeRoutine(finalScore, outcome));
+        StartCoroutine(SubmitGradeRoutine(finalScore, outcome, onComplete));
     }
 
-    private IEnumerator SubmitGradeRoutine(float score, string outcome)
+    private IEnumerator SubmitGradeRoutine(float score, string outcome, Action onComplete)
     {
         // 1. Pack the grade data with outcome matching Section 4 of GAME_DEVELOPER_GUIDE
         bool isCompleted = (outcome == "completed");
@@ -144,7 +189,7 @@ public class SessionManager : MonoBehaviour
         { 
             completed = isCompleted, 
             outcome = outcome, 
-            score = score 
+            score = (outcome == "aborted") ? 0f : score 
         };
         string jsonData = JsonUtility.ToJson(payload);
 
@@ -181,7 +226,7 @@ public class SessionManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning("[SessionManager] Grade submission failed. Exiting cleanly to menu.");
+                    Debug.LogWarning("[SessionManager] Grade submission failed. Proceeding with clean teardown.");
                 }
             }
             else
@@ -205,7 +250,7 @@ public class SessionManager : MonoBehaviour
             try
             {
                 string verbId = isCompleted ? "http://adlnet.gov/expapi/verbs/completed" : "http://adlnet.gov/expapi/verbs/failed";
-                string verbDisplay = isCompleted ? "completed" : "failed";
+                string verbDisplay = isCompleted ? "completed" : (outcome == "aborted" ? "abandoned" : "failed");
                 string activityIri = $"{NetworkConfig.XAPI_ACTIVITY_BASE}/mission-{currentMissionId}";
                 xAPIManager.SendStatement(verbId, verbDisplay, activityIri, "Drone Mission " + currentMissionId);
             }
@@ -214,7 +259,59 @@ public class SessionManager : MonoBehaviour
                 Debug.LogWarning("[SessionManager] Error sending completion xAPI: " + ex.Message);
             }
 
-            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+            SessionId = null;
+
+            if (onComplete != null)
+            {
+                onComplete.Invoke();
+            }
+            else
+            {
+                VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        // Safety net: if the scene is destroyed or reloaded while a session is active and not cleanly closed,
+        // send an immediate abort to the server so the session is never abandoned to time out (KPI4 penalty).
+        if (!isSessionClosing && !string.IsNullOrEmpty(SessionId))
+        {
+            string lingeringId = SessionId;
+            SessionId = null;
+            isSessionClosing = true;
+            Debug.LogWarning($"[SessionManager] OnDestroy reached with active session {lingeringId}! Sending emergency abort...");
+            SendAbortSync(lingeringId, AuthManager.AccessToken);
+        }
+    }
+
+    private static void SendAbortSync(string sessionId, string token)
+    {
+        try
+        {
+            string endpoint = $"{NetworkConfig.SessionsUrl}/{sessionId}";
+            var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(endpoint);
+            req.Method = "PATCH";
+            req.ContentType = "application/json";
+            req.Timeout = 3000;
+            if (!string.IsNullOrEmpty(token))
+            {
+                req.Headers["Authorization"] = "Bearer " + token;
+            }
+            string json = "{\"completed\":false,\"outcome\":\"aborted\",\"score\":0}";
+            byte[] body = Encoding.UTF8.GetBytes(json);
+            req.ContentLength = body.Length;
+            using (var stream = req.GetRequestStream())
+            {
+                stream.Write(body, 0, body.Length);
+            }
+            using (var resp = req.GetResponse()) { }
+            Debug.Log($"[SessionManager] Emergency abort successfully confirmed for session {sessionId}.");
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[SessionManager] Emergency abort error: {ex.Message}");
         }
     }
 

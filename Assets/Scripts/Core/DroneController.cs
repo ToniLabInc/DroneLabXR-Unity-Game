@@ -265,7 +265,7 @@ public class DroneController : MonoBehaviour
             }
         }
 
-        // 4. Keyboard Fallback (WASD + Arrows)
+        // 4. Keyboard Fallback (WASD + Arrows or IJKL)
         if (Keyboard.current != null)
         {
             if (leftStick == Vector2.zero)
@@ -276,8 +276,10 @@ public class DroneController : MonoBehaviour
             }
             if (rightStick == Vector2.zero)
             {
-                float kbPitch = (Keyboard.current.upArrowKey.isPressed ? 1f : 0f) - (Keyboard.current.downArrowKey.isPressed ? 1f : 0f);
-                float kbRoll = (Keyboard.current.rightArrowKey.isPressed ? 1f : 0f) - (Keyboard.current.leftArrowKey.isPressed ? 1f : 0f);
+                float kbPitch = ((Keyboard.current.upArrowKey.isPressed || Keyboard.current.iKey.isPressed) ? 1f : 0f) - 
+                                ((Keyboard.current.downArrowKey.isPressed || Keyboard.current.kKey.isPressed) ? 1f : 0f);
+                float kbRoll = ((Keyboard.current.rightArrowKey.isPressed || Keyboard.current.lKey.isPressed) ? 1f : 0f) - 
+                               ((Keyboard.current.leftArrowKey.isPressed || Keyboard.current.jKey.isPressed) ? 1f : 0f);
                 if (kbPitch != 0f || kbRoll != 0f) rightStick = new Vector2(kbRoll, kbPitch);
             }
         }

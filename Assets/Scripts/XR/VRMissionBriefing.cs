@@ -538,7 +538,7 @@ public class VRMissionBriefing : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null)
         {
-            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame || kb.oKey.wasPressedThisFrame)
                 return true;
         }
 

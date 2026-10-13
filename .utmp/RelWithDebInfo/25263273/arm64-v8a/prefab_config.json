@@ -2,7 +2,7 @@
   "enabled": true,
   "prefabPath": "/home/bill/.gradle/caches/modules-2/files-2.1/com.google.prefab/cli/2.1.0/aa32fec809c44fa531f01dcfb739b5b3304d3050/cli-2.1.0-all.jar",
   "packages": [
-    "/home/bill/.gradle/caches/9.1.0/transforms/65425ed35ed5acc1778885a64ac1961b/transformed/jetified-openxr_loader/prefab",
-    "/home/bill/.gradle/caches/9.1.0/transforms/1729aecbaee4d53c43e888c08a695309/transformed/jetified-games-activity-4.4.0/prefab"
+    "/home/bill/.gradle/caches/9.3.1/transforms/eceb65fee65d3793fec6653e51056d79/transformed/jetified-openxr_loader/prefab",
+    "/home/bill/.gradle/caches/9.3.1/transforms/ffd743d4bb7dfe9c6bc7ddedb0849c21/transformed/jetified-games-activity-4.4.0/prefab"
   ]
 }

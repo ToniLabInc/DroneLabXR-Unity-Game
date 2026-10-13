@@ -803,7 +803,7 @@ $$\text{Crash Penalty (Failure)} = 35.0\text{ pts (if ignored)}$$
 
 #### Create Learning Session
 
-Executed upon mission scene start:
+Executed upon mission scene start (`SessionManager` automatically resolves `currentMissionId` from the active scene name, ensuring `Mission1` always transmits `mission_id: 1`):
 
 | Attribute | Specification |
 | :--- | :--- |
@@ -815,15 +815,16 @@ Executed upon mission scene start:
 
 #### End Session and Submit Grade
 
-Executed upon mission finish, failure, or abort:
+Executed upon mission finish, failure, restart, or abort:
 
 | Attribute | Specification |
 | :--- | :--- |
 | **Endpoint** | `PATCH http://100.111.91.101:18000/api/sessions/{SessionId}` |
 | **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
 | **Payload** | `{ "completed": true, "outcome": "completed", "score": 92.5 }` |
-| **Outcomes** | `"completed"`, `"failed"`, `"aborted"` |
-| **Teardown** | Calls `StopStreaming()`, `StopTelemetry()`, `StopChat()`; triggers `VRScreenFader` to fade to Menu |
+| **Outcomes** | `"completed"` (goal achieved), `"failed"` (crashed/failed), `"aborted"` (restarted/exited) |
+| **Lifecycle Guard** | `EndSessionAndSubmitGrade` accepts an optional `Action onComplete` callback, guaranteeing the HTTP PATCH request concludes before scene reloads/transitions execute. An `OnDestroy()` safety net issues an immediate synchronous emergency abort if a scene unload ever occurs while a session is still active. |
+| **Teardown** | Calls `StopStreaming()`, `StopTelemetry()`, `StopChat()`; invokes `onComplete` callback or triggers `VRScreenFader` to fade to Menu |
 
 ---
 
@@ -988,17 +989,23 @@ Every second, `SendTelemetryFrame` calculates genuine rendering performance and 
   "rot_w": 0.7071,
   "frame_rate": 89.9,
   "battery_level": 95,
+  "mtp_ms": 18.2,
+  "mtp_source": "xr_meta_performance_metrics",
   "event_type": "status",
   "event_data": {
     "waypoints_added": "3",
-    "distance_from_final": "12.50"
+    "distance_from_final": "12.50",
+    "motion_to_photon": "18.2",
+    "mtp_source": "xr_meta_performance_metrics"
   }
 }
 ```
 
 - `frame_rate`: Calculated honestly from actual frames rendered divided by elapsed real time.
 - `battery_level`: Hardware battery percentage from `SystemInfo.batteryLevel`.
-- `event_data`: Serialized key-value dictionary provided by any active `ITelemetryProvider`.
+- `mtp_ms`: Motion-to-photon latency in milliseconds queried from OpenXR `XR_META_performance_metrics` / `XRDisplaySubsystem` (KPI3, target $\le$ 25ms).
+- `mtp_source`: Origin label for the latency measurement (`"xr_meta_performance_metrics"` or `"xr_display_timing"`).
+- `event_data`: Serialized key-value dictionary provided by any active `ITelemetryProvider`, plus legacy fallback telemetry keys.
 
 ### Telemetry Keys by Mission Provider
 
