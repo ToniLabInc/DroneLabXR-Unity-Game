@@ -309,6 +309,8 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
 
     private void OnCollisionEnter(Collision collision)
     {
+        if (isSwarmMode) return;
+
         // If we hit our own waypoint marker, ignore it!
         if (collision.gameObject.CompareTag("Waypoint") || flightPath.Contains(collision.transform)) 
             return;
@@ -433,6 +435,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         Rigidbody rb = GetComponent<Rigidbody>();
         if (rb != null)
         {
+            rb.isKinematic = true;
             rb.useGravity = false;
             rb.linearVelocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
@@ -443,33 +446,23 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
             while (Vector3.Distance(transform.position, target) > 0.5f)
             {
                 Vector3 lookTarget = new Vector3(target.x, transform.position.y, target.z);
+                Vector3 nextPos = Vector3.MoveTowards(transform.position, target, flightSpeed * Time.fixedDeltaTime);
                 
                 if (rb != null)
                 {
-                    Vector3 nextPos = Vector3.MoveTowards(rb.position, target, flightSpeed * Time.fixedDeltaTime);
                     rb.MovePosition(nextPos);
-                    
-                    if (Vector3.Distance(rb.position, lookTarget) > 0.5f)
-                    {
-                        Vector3 dir = (lookTarget - rb.position).normalized;
-                        if (dir != Vector3.zero) 
-                        {
-                            Quaternion targetRot = Quaternion.LookRotation(dir);
-                            rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRot, 5f * Time.fixedDeltaTime));
-                        }
-                    }
                 }
-                else
+                transform.position = nextPos;
+                
+                if (Vector3.Distance(transform.position, lookTarget) > 0.5f)
                 {
-                    transform.position = Vector3.MoveTowards(transform.position, target, flightSpeed * Time.fixedDeltaTime);
-                    if (Vector3.Distance(transform.position, lookTarget) > 0.5f)
+                    Vector3 dir = (lookTarget - transform.position).normalized;
+                    if (dir != Vector3.zero) 
                     {
-                        Vector3 dir = (lookTarget - transform.position).normalized;
-                        if (dir != Vector3.zero)
-                        {
-                            Quaternion targetRot = Quaternion.LookRotation(dir);
-                            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 5f * Time.fixedDeltaTime);
-                        }
+                        Quaternion targetRot = Quaternion.LookRotation(dir);
+                        Quaternion nextRot = Quaternion.Slerp(transform.rotation, targetRot, 5f * Time.fixedDeltaTime);
+                        if (rb != null) rb.MoveRotation(nextRot);
+                        transform.rotation = nextRot;
                     }
                 }
                 yield return new WaitForFixedUpdate();
@@ -522,7 +515,11 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         
         isFlying = false;
         Rigidbody rb = GetComponent<Rigidbody>();
-        if (rb != null) rb.useGravity = true;
+        if (rb != null)
+        {
+            rb.isKinematic = false;
+            rb.useGravity = true;
+        }
         if (manualController != null) manualController.enabled = true;
         
         if (onComplete != null) onComplete.Invoke();

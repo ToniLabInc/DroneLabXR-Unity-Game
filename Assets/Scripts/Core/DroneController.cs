@@ -36,6 +36,13 @@ public class DroneController : MonoBehaviour
     [SerializeField] private InputActionReference leftThumbstick; 
     [SerializeField] private InputActionReference rightThumbstick; 
     
+    [Header("VR Flight Haptics")]
+    [Tooltip("Enable subtle continuous motor rumble in the left hand when throttling up")]
+    public bool enableThrottleRumble = true;
+    [Range(0.02f, 0.25f)] public float minRumbleIntensity = 0.05f;
+    [Range(0.10f, 0.40f)] public float maxRumbleIntensity = 0.18f;
+
+    private float _lastRumbleTime = 0f;
     private Rigidbody rb;
     
     private float throttleInput, pitchInput, rollInput, yawInput;
@@ -99,6 +106,7 @@ public class DroneController : MonoBehaviour
     {
         CheckForInputSwitch();
         ProcessInput();
+        UpdateThrottleHaptics();
     }
     
     private void FixedUpdate()
@@ -366,6 +374,27 @@ public class DroneController : MonoBehaviour
         if (hapticStrength > 0.08f)
         {
             VRHapticFeedback.TriggerBoth(hapticStrength, 0.10f);
+        }
+    }
+
+    /// <summary>
+    /// Delivers subtle continuous micro-rumble on the left controller proportional to throttle input.
+    /// Provides physical motor feedback without interfering with collision or checkpoint haptics.
+    /// </summary>
+    private void UpdateThrottleHaptics()
+    {
+        if (!enableThrottleRumble || !isFlightEnabled || useGamepad) return;
+
+        if (throttleInput > 0.06f)
+        {
+            float t = Mathf.Clamp01((throttleInput - 0.06f) / 0.94f);
+            float intensity = Mathf.Lerp(minRumbleIntensity, maxRumbleIntensity, t);
+
+            if (Time.unscaledTime - _lastRumbleTime >= 0.065f)
+            {
+                _lastRumbleTime = Time.unscaledTime;
+                VRHapticFeedback.TriggerHaptic(false, intensity, 0.075f);
+            }
         }
     }
 }

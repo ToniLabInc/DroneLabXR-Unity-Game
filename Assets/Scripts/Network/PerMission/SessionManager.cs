@@ -81,9 +81,8 @@ public class SessionManager : MonoBehaviour
         // Double check they actually logged in before loading this scene
         if (string.IsNullOrEmpty(AuthManager.UserId))
         {
-            Debug.LogError("CRITICAL: No User ID found. Did you skip the login screen?");
-            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
-            return;
+            Debug.LogWarning("[SessionManager] No User ID found. Auto-initializing Offline Guest Mode for local testing.");
+            AuthManager.SetOfflineGuestMode();
         }
 
         Debug.Log($"Starting Boot Sequence: Creating Session for Mission {currentMissionId}...");
@@ -92,6 +91,16 @@ public class SessionManager : MonoBehaviour
 
     private IEnumerator CreateGameSession()
     {
+        // 0. Offline Guest Mode bypass: generate local session without network dependency
+        if (AuthManager.IsGuestMode)
+        {
+            SessionId = "offline_" + System.Guid.NewGuid().ToString().Substring(0, 8);
+            RoomKey = "session_" + SessionId;
+            Debug.Log($"[SessionManager] Guest / Offline Mode Active. Local SessionId: {SessionId}");
+            StartSubsystems();
+            yield break;
+        }
+
         // 1. Pack the data matching the backend schema
         SessionPayload payload = new SessionPayload 
         { 
@@ -183,6 +192,14 @@ public class SessionManager : MonoBehaviour
 
     private IEnumerator SubmitGradeRoutine(float score, string outcome, Action onComplete)
     {
+        if (AuthManager.IsGuestMode)
+        {
+            Debug.Log($"[SessionManager] Offline Guest Mode: Grade recorded locally ({outcome}, score: {score}).");
+            if (onComplete != null) onComplete();
+            else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+            yield break;
+        }
+
         // 1. Pack the grade data with outcome matching Section 4 of GAME_DEVELOPER_GUIDE
         bool isCompleted = (outcome == "completed");
         GradePayload payload = new GradePayload 
@@ -317,6 +334,12 @@ public class SessionManager : MonoBehaviour
 
     private void StartSubsystems()
     {
+        if (AuthManager.IsGuestMode)
+        {
+            Debug.Log("[SessionManager] Guest / Offline Mode: Skipping network streams & telemetry.");
+            return;
+        }
+
         Debug.Log("Session secured. Booting up Stream, Chat, and Telemetry...");
         
         // 1. Start the Video Stream (WHIP to session_<id>)

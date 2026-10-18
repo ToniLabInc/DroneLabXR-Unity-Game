@@ -22,6 +22,9 @@ public class DroneBorderControl : MonoBehaviour
     // Use this if your borders are Trigger Colliders (Recommended)
     void OnTriggerEnter(Collider other)
     {
+        var afc = GetComponent<AutonomousFlightController>();
+        if (afc != null && afc.isSwarmMode) return;
+
         if (other.CompareTag(borderTag))
         {
             ResetDrone();
@@ -31,6 +34,9 @@ public class DroneBorderControl : MonoBehaviour
     // Use this if your borders are solid physical Colliders
     void OnCollisionEnter(Collision collision)
     {
+        var afc = GetComponent<AutonomousFlightController>();
+        if (afc != null && afc.isSwarmMode) return;
+
         if (collision.gameObject.CompareTag(borderTag) || collision.gameObject.CompareTag(environmentTag))
         {
             ResetDrone();

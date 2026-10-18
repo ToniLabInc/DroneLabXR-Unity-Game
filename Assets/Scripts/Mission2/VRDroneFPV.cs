@@ -61,7 +61,7 @@ public class VRDroneFPV : MonoBehaviour
 
     [Header("Comfort Settings (Dynamic Vignette)")]
     [Tooltip("If true, a soft dark vignette fades into peripheral vision during high speed and fast turns.")]
-    public bool useVignette = false;
+    public bool useVignette = true;
     [Range(0.2f, 1f)]
     public float maxVignetteIntensity = 0.75f;
     [Tooltip("Linear speed in m/s at which vignette starts appearing.")]
@@ -75,7 +75,7 @@ public class VRDroneFPV : MonoBehaviour
 
     [Header("Comfort Settings (Visual Rest Frame)")]
     [Tooltip("Displays a subtle stationary reticle at the center of vision to act as an internal reference frame.")]
-    public bool showComfortReticle = false;
+    public bool showComfortReticle = true;
 
     private float _currentYaw;
     private UnityEngine.UI.RawImage _vignetteImage;
@@ -250,11 +250,15 @@ public class VRDroneFPV : MonoBehaviour
     {
         bool toggleRequested = false;
 
-        // VR Left Controller Primary Button ('X' on Quest 3S)
+        // VR Left Controller Primary Button ('X' on Quest 3S) or Grip Button
         CheckLeftController();
-        if (_cachedLeftController.isValid && _cachedLeftController.TryGetFeatureValue(CommonUsages.primaryButton, out bool isPressed))
+        if (_cachedLeftController.isValid)
         {
-            if (isPressed)
+            bool btnPressed = false;
+            if (_cachedLeftController.TryGetFeatureValue(CommonUsages.primaryButton, out bool isPrimary) && isPrimary) btnPressed = true;
+            if (_cachedLeftController.TryGetFeatureValue(CommonUsages.gripButton, out bool isGrip) && isGrip) btnPressed = true;
+
+            if (btnPressed)
             {
                 if (!_wasTogglePressed)
                 {

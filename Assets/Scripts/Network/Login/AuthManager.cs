@@ -14,6 +14,7 @@ public class AuthManager : MonoBehaviour
     public static string LearnerEmail { get; private set; }
     public static string DisplayName { get; private set; }
     public static string Username { get; private set; }
+    public static bool IsGuestMode { get; private set; } = false;
 
     [Header("UI Feedback")]
     [Tooltip("Drag your Text_LoginStatus here")]
@@ -106,7 +107,7 @@ public class AuthManager : MonoBehaviour
             if (request.result == UnityWebRequest.Result.ConnectionError)
             {
                 VRHapticFeedback.Warning();
-                ShowStatusMessage("Network Error: Could not reach server.", Color.red);
+                ShowStatusMessage("Network Error: Could not reach server.\nPress Left Controller 'X' (or 'G') for Guest Mode.", Color.red);
             }
             // Check for login errors (wrong password)
             else if (request.result == UnityWebRequest.Result.ProtocolError)
@@ -188,5 +189,30 @@ public class AuthManager : MonoBehaviour
     public void DevLogin()
     {
         StartCoroutine(SendLoginRequest(defaultUsername, defaultPassword));
+    }
+
+    /// <summary>
+    /// Configures session state for offline play when the backend server is unreachable.
+    /// </summary>
+    public static void SetOfflineGuestMode()
+    {
+        IsGuestMode = true;
+        AccessToken = "guest_offline_token";
+        UserId = "guest_pilot_" + System.Guid.NewGuid().ToString().Substring(0, 8);
+        LearnerEmail = "guest@dronelab.local";
+        DisplayName = "Guest Pilot";
+        Username = "guest_pilot";
+        Debug.Log($"[AuthManager] Offline Guest Mode initialized: {DisplayName} ({UserId})");
+    }
+
+    /// <summary>
+    /// Instant 1-click login for visitors/students in the lab without requiring a server connection.
+    /// </summary>
+    public void LoginAsGuest()
+    {
+        SetOfflineGuestMode();
+        VRHapticFeedback.Success();
+        ShowStatusMessage("Guest Mode Activated! Loading Garage...", Color.cyan);
+        VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
     }
 }

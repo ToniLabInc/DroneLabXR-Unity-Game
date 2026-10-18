@@ -25,6 +25,7 @@ public class VRLoginManager : MonoBehaviour
 
     private List<UnityEngine.XR.InputDevice> cachedVRDevices = new List<UnityEngine.XR.InputDevice>();
     private bool _isVRBButtonPressed = false;
+    private bool _isVRGuestButtonPressed = false;
 
     private void OnEnable()
     {
@@ -92,6 +93,11 @@ public class VRLoginManager : MonoBehaviour
             {
                 triggerLogin = true;
             }
+            if (kb.gKey.wasPressedThisFrame)
+            {
+                LoginAsGuest();
+                return;
+            }
             if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
             {
                 exitRequested = true;
@@ -103,6 +109,11 @@ public class VRLoginManager : MonoBehaviour
             if (gp.buttonSouth.wasPressedThisFrame || gp.startButton.wasPressedThisFrame)
             {
                 triggerLogin = true;
+            }
+            if (gp.xButton.wasPressedThisFrame || gp.selectButton.wasPressedThisFrame)
+            {
+                LoginAsGuest();
+                return;
             }
             if (gp.buttonEast.wasPressedThisFrame || gp.bButton.wasPressedThisFrame)
             {
@@ -132,6 +143,33 @@ public class VRLoginManager : MonoBehaviour
             }
         }
 
+        // Check VR Left Controller Primary ('X') or Secondary ('Y') for Guest Mode
+        var leftDevices = new List<UnityEngine.XR.InputDevice>();
+        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+            UnityEngine.XR.InputDeviceCharacteristics.Left | UnityEngine.XR.InputDeviceCharacteristics.Controller,
+            leftDevices);
+
+        if (leftDevices.Count > 0)
+        {
+            bool xOrYPressed = false;
+            if (leftDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool xPressed) && xPressed) xOrYPressed = true;
+            if (leftDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool yPressed) && yPressed) xOrYPressed = true;
+
+            if (xOrYPressed)
+            {
+                if (!_isVRGuestButtonPressed)
+                {
+                    _isVRGuestButtonPressed = true;
+                    LoginAsGuest();
+                    return;
+                }
+            }
+            else
+            {
+                _isVRGuestButtonPressed = false;
+            }
+        }
+
         if (exitRequested)
         {
             QuitGame();
@@ -141,6 +179,20 @@ public class VRLoginManager : MonoBehaviour
         if (triggerLogin)
         {
             AttemptLogin();
+        }
+    }
+
+    public void LoginAsGuest()
+    {
+        VRHapticFeedback.Click();
+        AuthManager manager = authManager != null ? authManager : Object.FindFirstObjectByType<AuthManager>();
+        if (manager != null)
+        {
+            manager.LoginAsGuest();
+        }
+        else
+        {
+            Debug.LogError("[VRLoginManager] Could not find AuthManager in the scene!");
         }
     }
 

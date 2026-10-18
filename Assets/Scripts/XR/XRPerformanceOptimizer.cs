@@ -197,4 +197,75 @@ public class XRPerformanceOptimizer : MonoBehaviour
 
         Debug.Log($"[XRPerformanceOptimizer] City Optimization complete: {culledCount} small props assigned to CityProps layer (culled past {propCullDistance}m), fog range [{fogStartDistance}m-{fogEndDistance}m], farClip={maxFarClipPlane}m.");
     }
+
+    private float _nextXRCheck = 0f;
+    private readonly List<UnityEngine.XR.InputDevice> _xrLeftDevices = new List<UnityEngine.XR.InputDevice>();
+    private bool _wasStickRecenterPressed = false;
+
+    private void Update()
+    {
+        // 1. VR Left Controller Thumbstick Click (L3 / primary2DAxisClick)
+        if (Time.unscaledTime >= _nextXRCheck)
+        {
+            _nextXRCheck = Time.unscaledTime + 2.0f;
+            _xrLeftDevices.Clear();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Left | UnityEngine.XR.InputDeviceCharacteristics.Controller,
+                _xrLeftDevices);
+        }
+
+        if (_xrLeftDevices.Count > 0 && _xrLeftDevices[0].isValid)
+        {
+            if (_xrLeftDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxisClick, out bool isClicked) && isClicked)
+            {
+                if (!_wasStickRecenterPressed)
+                {
+                    _wasStickRecenterPressed = true;
+                    RecenterTracking();
+                    VRHapticFeedback.Click(false);
+                }
+            }
+            else
+            {
+                _wasStickRecenterPressed = false;
+            }
+        }
+
+        // 2. Gamepad Left Stick Button
+        var gp = UnityEngine.InputSystem.Gamepad.current;
+        if (gp != null && gp.leftStickButton.wasPressedThisFrame)
+        {
+            RecenterTracking();
+        }
+
+        // 3. Keyboard Shortcut ('C' or 'F12')
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && (kb.cKey.wasPressedThisFrame || kb.f12Key.wasPressedThisFrame))
+        {
+            RecenterTracking();
+        }
+    }
+
+    /// <summary>
+    /// Programmatically recenters the OpenXR / Meta Quest tracking origin.
+    /// Snaps orientation and height to the headset's current pose.
+    /// </summary>
+    public static void RecenterTracking()
+    {
+        var inputSubsystems = new List<UnityEngine.XR.XRInputSubsystem>();
+        SubsystemManager.GetSubsystems(inputSubsystems);
+        bool recentered = false;
+        foreach (var sub in inputSubsystems)
+        {
+            if (sub != null && sub.running)
+            {
+                sub.TryRecenter();
+                recentered = true;
+            }
+        }
+        #pragma warning disable CS0618
+        UnityEngine.XR.InputTracking.Recenter();
+        #pragma warning restore CS0618
+        Debug.Log($"[XRPerformanceOptimizer] Headset Recenter triggered (Subsystems: {recentered})");
+    }
 }

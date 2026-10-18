@@ -105,24 +105,20 @@ public class MapPlanner : MonoBehaviour
             liveDroneMarker.transform.rotation = Quaternion.Euler(0, realDrone.eulerAngles.y, 0);
         }
 
-        // Remote Gamepad and Keyboard Controls for Mission 3
+        // Exit check (Keyboard B/Escape, Gamepad B, VR Right Controller B)
         var kb = UnityEngine.InputSystem.Keyboard.current;
         var gp = UnityEngine.InputSystem.Gamepad.current;
 
         bool exitRequested = false;
 
-        if (kb != null)
+        if (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
         {
-            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) exitRequested = true;
-            if (kb.pKey.wasPressedThisFrame) RemoteAutoPlanRoute();
-            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) RemoteExecuteFlight();
+            exitRequested = true;
         }
 
-        if (gp != null)
+        if (gp != null && gp.buttonEast.wasPressedThisFrame)
         {
-            if (gp.buttonEast.wasPressedThisFrame) exitRequested = true;
-            if (gp.yButton.wasPressedThisFrame) RemoteAutoPlanRoute();
-            if (gp.aButton.wasPressedThisFrame || gp.startButton.wasPressedThisFrame) RemoteExecuteFlight();
+            exitRequested = true;
         }
 
         // VR Right Controller Secondary Button ('B')
@@ -160,51 +156,6 @@ public class MapPlanner : MonoBehaviour
             {
                 _isVRBButtonPressed = false;
             }
-        }
-    }
-
-    public void RemoteAutoPlanRoute()
-    {
-        if (droneBrain == null) return;
-
-        // Auto-place waypoints through each target zone
-        if (droneBrain.targetZones != null)
-        {
-            foreach (var zone in droneBrain.targetZones)
-            {
-                if (zone != null)
-                {
-                    Vector3 zonePos = zone.bounds.center;
-                    zonePos.y = flightAltitude;
-                    GameObject wp = Instantiate(realWaypointPrefab, zonePos, Quaternion.identity);
-                    droneBrain.AddWaypointToPlan(wp.transform);
-                    SpawnMiniMarker(zonePos, miniWaypointPrefab, "SCAN");
-                }
-            }
-        }
-
-        // Add final finish zone waypoint
-        if (realFinalZone != null)
-        {
-            Vector3 finalPos = realFinalZone.position;
-            finalPos.y = flightAltitude;
-            GameObject finalWp = Instantiate(realWaypointPrefab, finalPos, Quaternion.identity);
-            droneBrain.AddWaypointToPlan(finalWp.transform);
-        }
-
-        VRHapticFeedback.Click();
-        Debug.Log("[MapPlanner] Route auto-planned across all target zones!");
-    }
-
-    public void RemoteExecuteFlight()
-    {
-        if (droneBrain != null)
-        {
-            if (droneBrain.flightPath.Count == 0)
-            {
-                RemoteAutoPlanRoute();
-            }
-            droneBrain.ExecuteFlightPlan();
         }
     }
 

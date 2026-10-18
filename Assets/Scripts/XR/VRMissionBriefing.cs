@@ -262,7 +262,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "FLIGHT FOUNDATIONS",
                     category = "BASIC FLIGHT & RING COURSE",
                     objectives = "• Take off and stabilize your quadcopter in the hover zone.\n• Fly sequentially through all green checkpoint rings.\n• Maintain smooth flight lines and complete under 60 seconds.",
-                    controls = "• Left Stick: Throttle (Altitude Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• [LEFT STICK]  ▲/▼ Altitude Climb/Lower  |  ◄/► Yaw Rotate\n• [RIGHT STICK] ▲/▼ Pitch Forward/Back  |  ◄/► Roll Strafe\n• Click Left Stick (L3): Recenter Headset View\n• Left 'X' / Grip: Toggle FPV / 3rd-Person Chase View\n• Controller 'B' Button / Esc: Return to Main Menu",
                     gradingTips = "Final grade is based on rings cleared (10 pts) and completion time."
                 };
                 break;
@@ -274,7 +274,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "SURVEILLANCE & PURSUIT",
                     category = "URBAN TARGET TRACKING",
                     objectives = "• Hostile drone detected in the metropolitan district.\n• Intercept and shadow the target within 20 meters.\n• Maintain visual tracking without crashing into city structures.",
-                    controls = "• Left Stick: Throttle (Altitude Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• Right Grip: Toggle FPV / 3rd-Person Chase Camera\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• [LEFT STICK]  ▲/▼ Altitude Climb/Lower  |  ◄/► Yaw Rotate\n• [RIGHT STICK] ▲/▼ Pitch Forward/Back  |  ◄/► Roll Strafe\n• Click Left Stick (L3): Recenter Headset View\n• Left 'X' / Grip: Toggle FPV / 3rd-Person Chase View\n• Controller 'B' Button / Esc: Return to Main Menu",
                     gradingTips = "Stay within 20m of the target. Proximity tracking earns maximum grade."
                 };
                 break;
@@ -360,7 +360,7 @@ public class VRMissionBriefing : MonoBehaviour
         _canvasGroup = _panelRoot.AddComponent<CanvasGroup>();
 
         RectTransform rootRt = _panelRoot.GetComponent<RectTransform>();
-        rootRt.sizeDelta = new Vector2(860f, 580f);
+        rootRt.sizeDelta = new Vector2(880f, 660f);
 
         // 1. Dark frosted glass background
         GameObject bgObj = new GameObject("Background");
@@ -393,7 +393,7 @@ public class VRMissionBriefing : MonoBehaviour
         headerText.supportRichText = true;
         headerText.raycastTarget = false;
         RectTransform headerRt = headerObj.GetComponent<RectTransform>();
-        headerRt.anchoredPosition = new Vector2(0f, 220f);
+        headerRt.anchoredPosition = new Vector2(0f, 255f);
         headerRt.sizeDelta = new Vector2(800f, 75f);
 
         // 4. Section 1: Objectives (What to do)
@@ -408,8 +408,8 @@ public class VRMissionBriefing : MonoBehaviour
         objText.supportRichText = true;
         objText.raycastTarget = false;
         RectTransform objRt = objBlock.GetComponent<RectTransform>();
-        objRt.anchoredPosition = new Vector2(0f, 110f);
-        objRt.sizeDelta = new Vector2(780f, 110f);
+        objRt.anchoredPosition = new Vector2(0f, 150f);
+        objRt.sizeDelta = new Vector2(800f, 110f);
 
         // 5. Section 2: Controls & Actions (How to act)
         GameObject ctrlBlock = new GameObject("ControlsBlock");
@@ -417,14 +417,15 @@ public class VRMissionBriefing : MonoBehaviour
         Text ctrlText = ctrlBlock.AddComponent<Text>();
         ctrlText.font = defaultFont;
         ctrlText.text = $"<color=#FFD700><b>► CONTROLS & FLIGHT MANUAL:</b></color>\n{_activeContent.controls}";
-        ctrlText.fontSize = 19;
+        ctrlText.fontSize = 18;
+        ctrlText.lineSpacing = 1.15f;
         ctrlText.alignment = TextAnchor.UpperLeft;
         ctrlText.color = new Color(0.92f, 0.95f, 1f, 1f);
         ctrlText.supportRichText = true;
         ctrlText.raycastTarget = false;
         RectTransform ctrlRt = ctrlBlock.GetComponent<RectTransform>();
-        ctrlRt.anchoredPosition = new Vector2(0f, -20f);
-        ctrlRt.sizeDelta = new Vector2(780f, 105f);
+        ctrlRt.anchoredPosition = new Vector2(0f, 15f);
+        ctrlRt.sizeDelta = new Vector2(800f, 135f);
 
         // 6. Section 3: Grading / Tips
         GameObject tipBlock = new GameObject("TipsBlock");
@@ -438,8 +439,8 @@ public class VRMissionBriefing : MonoBehaviour
         tipText.supportRichText = true;
         tipText.raycastTarget = false;
         RectTransform tipRt = tipBlock.GetComponent<RectTransform>();
-        tipRt.anchoredPosition = new Vector2(0f, -120f);
-        tipRt.sizeDelta = new Vector2(780f, 50f);
+        tipRt.anchoredPosition = new Vector2(0f, -95f);
+        tipRt.sizeDelta = new Vector2(800f, 50f);
 
         // 7. Ready Action Button & Pulsing Prompt
         GameObject readyPromptObj = new GameObject("ReadyPrompt");
@@ -453,7 +454,7 @@ public class VRMissionBriefing : MonoBehaviour
         _promptText.color = new Color(1f, 0.85f, 0.2f, 1f);
         _promptText.raycastTarget = false;
         RectTransform readyRt = readyPromptObj.GetComponent<RectTransform>();
-        readyRt.anchoredPosition = new Vector2(0f, -195f);
+        readyRt.anchoredPosition = new Vector2(0f, -170f);
         readyRt.sizeDelta = new Vector2(800f, 50f);
 
         // 8. Interactive Click Button for UI laser pointer
@@ -465,7 +466,7 @@ public class VRMissionBriefing : MonoBehaviour
         btn.targetGraphic = btnImg;
         btn.onClick.AddListener(ConfirmReadyAndLaunch);
         RectTransform btnRt = btnObj.GetComponent<RectTransform>();
-        btnRt.anchoredPosition = new Vector2(0f, -245f);
+        btnRt.anchoredPosition = new Vector2(0f, -225f);
         btnRt.sizeDelta = new Vector2(400f, 44f);
 
         GameObject btnLabel = new GameObject("BtnLabel");
@@ -538,7 +539,7 @@ public class VRMissionBriefing : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null)
         {
-            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame || kb.oKey.wasPressedThisFrame)
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
                 return true;
         }
 

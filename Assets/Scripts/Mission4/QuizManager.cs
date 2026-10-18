@@ -254,24 +254,6 @@ public class QuizManager : MonoBehaviour
             UI_ExitMission();
             return;
         }
-
-        // 2. Keyboard / Gamepad Remote Quiz Answers
-        if (kb != null)
-        {
-            if (kb.aKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) OnAnswerSelected("A", buttonA);
-            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) OnAnswerSelected("B", buttonB);
-            if (kb.cKey.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) OnAnswerSelected("C", buttonC);
-            if (kb.dKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) OnAnswerSelected("D", buttonD);
-        }
-
-        if (gp != null)
-        {
-            // D-Pad or Face buttons for answers (X = A, A = B, Y = C, R1 = D)
-            if (gp.dpad.up.wasPressedThisFrame || gp.xButton.wasPressedThisFrame) OnAnswerSelected("A", buttonA);
-            if (gp.dpad.left.wasPressedThisFrame || gp.aButton.wasPressedThisFrame) OnAnswerSelected("B", buttonB);
-            if (gp.dpad.right.wasPressedThisFrame || gp.yButton.wasPressedThisFrame) OnAnswerSelected("C", buttonC);
-            if (gp.dpad.down.wasPressedThisFrame || gp.rightShoulder.wasPressedThisFrame) OnAnswerSelected("D", buttonD);
-        }
     }
 
     public void UI_ExitMission()
