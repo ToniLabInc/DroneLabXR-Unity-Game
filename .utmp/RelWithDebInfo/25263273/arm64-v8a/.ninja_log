@@ -1,10 +1,19 @@
 # ninja log v5
-1	992	1791897590587936932	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	897e5b7efb75b1cc
-2	1011	1791897590607907460	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	ac65c4945b5c0eee
-1	1119	1791897590716340358	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	412c31f277be2a09
-1	1164	1791897590760394342	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	e88d2a288f4d59ca
-1	1284	1791897590879297595	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	27e7b8921e96ded7
-2	1302	1791897590900186741	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	d925848c8d2cedf3
-1	1442	1791897591040330875	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	ee9242b07d6bcd0
 0	1482	1791897591080109936	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	2f05bc1fa429203e
+1	1119	1791897590716340358	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	412c31f277be2a09
+1	1442	1791897591040330875	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	ee9242b07d6bcd0
+1	1164	1791897590760394342	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	e88d2a288f4d59ca
+1	992	1791897590587936932	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	897e5b7efb75b1cc
 1482	1510	1791897591112264126	/home/bill/Documents/unity_projects/DroneLabXR/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/25263273/obj/arm64-v8a/libgame.so	89b2ac6530ce7f5a
+1	1284	1791897590879297595	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	27e7b8921e96ded7
+2	1011	1791897590607907460	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	ac65c4945b5c0eee
+2	1302	1791897590900186741	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	d925848c8d2cedf3
+137	1299	1792399355133501985	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	412c31f277be2a09
+136	1309	1792399355144107635	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	897e5b7efb75b1cc
+137	1342	1792399355177078397	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	ac65c4945b5c0eee
+136	1345	1792399355182149273	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	e88d2a288f4d59ca
+136	1372	1792399355208854870	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	27e7b8921e96ded7
+137	1416	1792399355254020336	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	d925848c8d2cedf3
+137	1599	1792399355434131626	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	ee9242b07d6bcd0
+136	1651	1792399355486996167	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	2f05bc1fa429203e
+1651	1747	1792399355590372660	/home/bill/Documents/unity_projects/DroneLabXR/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/25263273/obj/arm64-v8a/libgame.so	89b2ac6530ce7f5a

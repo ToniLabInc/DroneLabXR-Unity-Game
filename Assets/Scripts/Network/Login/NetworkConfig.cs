@@ -10,7 +10,7 @@ public static class NetworkConfig
     /// <summary>
     /// The primary host IP address hosting all backend services.
     /// </summary>
-    public const string HOST = "192.168.0.112";
+    public const string HOST = "100.111.91.101";
 
     /// <summary>
     /// Host IP address for MediaMTX WebRTC WHIP streaming (aliased to <see cref="HOST"/>).

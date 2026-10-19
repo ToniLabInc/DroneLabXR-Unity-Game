@@ -124,22 +124,11 @@ public class SwarmUIController : MonoBehaviour
     private bool _isBButtonPressed = false;
 
     /// <summary>
-    /// Polls keyboard, gamepad, and XR controller inputs to allow quick exit back to Menu.
+    /// Polls XR controller input (Right Hand 'B' Button) to allow quick exit back to Menu.
     /// </summary>
     private void Update()
     {
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        var gp = UnityEngine.InputSystem.Gamepad.current;
-
-        // 1. Keyboard / Gamepad Exit ('B' button / Esc)
-        if ((gp != null && (gp.buttonEast.wasPressedThisFrame || gp.bButton.wasPressedThisFrame)) ||
-            (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)))
-        {
-            UI_ExitMission();
-            return;
-        }
-
-        // 2. True VR Controller Exit (Right Hand 'B' Button)
+        // VR Controller Exit (Right Hand 'B' Button)
         cachedDevices.Clear();
         UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, cachedDevices);
         

@@ -39,8 +39,8 @@ public class VRDroneFPV : MonoBehaviour
     [Tooltip("Choose between 1st-person FPV or ultra-comfortable 3rd-person chase camera.")]
     public CameraPerspective perspective = CameraPerspective.FirstPersonFPV;
 
-    /// <summary>Allows pilot to toggle perspectives dynamically during flight (VR 'X' button or 'V' key).</summary>
-    [Tooltip("Allow toggling perspective during flight using Left Controller Primary Button (X) or 'V' on keyboard.")]
+    /// <summary>Allows pilot to toggle perspectives dynamically during flight (VR Left Controller 'X' button).</summary>
+    [Tooltip("Allow toggling perspective during flight using Left Controller Primary Button (X).")]
     public bool allowPerspectiveToggle = true;
 
     [Header("Target")]
@@ -305,14 +305,6 @@ public class VRDroneFPV : MonoBehaviour
                 _wasTogglePressed = false;
             }
         }
-
-        #if ENABLE_INPUT_SYSTEM
-        if (UnityEngine.InputSystem.Keyboard.current != null &&
-            UnityEngine.InputSystem.Keyboard.current.vKey.wasPressedThisFrame)
-        {
-            toggleRequested = true;
-        }
-        #endif
 
         if (toggleRequested)
         {

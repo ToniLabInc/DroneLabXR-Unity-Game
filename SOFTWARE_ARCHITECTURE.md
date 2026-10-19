@@ -24,12 +24,8 @@ graph TD
 
     subgraph Layer2["2. Input Strategy Layer"]
         IFlightInput["IFlightInputStrategy"]
-        VRStrategy["VRTouchFlightInputStrategy"]
-        GamepadStrategy["GamepadFlightInputStrategy"]
-        KBStrategy["KeyboardFlightInputStrategy"]
+        VRStrategy["VRTouchFlightInputStrategy (OpenXR Touch)"]
         IFlightInput --> VRStrategy
-        IFlightInput --> GamepadStrategy
-        IFlightInput --> KBStrategy
     end
 
     subgraph Layer3["3. Flight & Core Physics Layer"]
@@ -176,7 +172,7 @@ sequenceDiagram
 ### 2.4 Strategy Pattern (Flight Input Abstraction)
 
 * **Directory:** `Assets/Scripts/Core/FlightInput/`
-* **Purpose:** Decouples flight physics from hardware input devices. Allows hot-swapping between Meta Quest Touch VR controllers, physical USB/Bluetooth Gamepads, and Desktop Editor keyboards without modifying flight dynamics.
+* **Purpose:** Decouples flight physics from hardware input devices. Enforces clean OpenXR Touch VR controller bindings while allowing future VR input extensions (such as Hand Tracking Pinch Gestures) without modifying flight dynamics.
 
 ```mermaid
 classDiagram
@@ -197,19 +193,11 @@ classDiagram
         -InputActionReference _rightStick
         +ReadFlightInput() FlightInputData
     }
-    class GamepadFlightInputStrategy {
-        +ReadFlightInput() FlightInputData
-    }
-    class KeyboardFlightInputStrategy {
-        +ReadFlightInput() FlightInputData
-    }
     class DroneController {
-        -IFlightInputStrategy _activeStrategy
+        -IFlightInputStrategy _vrStrategy
         +ProcessInput()
     }
     IFlightInputStrategy <|.. VRTouchFlightInputStrategy
-    IFlightInputStrategy <|.. GamepadFlightInputStrategy
-    IFlightInputStrategy <|.. KeyboardFlightInputStrategy
     DroneController o--> IFlightInputStrategy
     IFlightInputStrategy --> FlightInputData : produces
 ```

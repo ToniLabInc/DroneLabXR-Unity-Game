@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,7 +11,7 @@ using TMPro;
 /// - Flight Speedometer (m/s & km/h) and Radar/Sonar Altitude (AGL)
 /// - 360-degree Compass Heading Tape with Cardinal Directions
 /// - Throttle Percentage and Motor Thrust Load Indicator
-/// - Active Control Strategy & Flight Mode Indicator (VR Touch / Gamepad / Keyboard)
+/// - Active Control Strategy & Flight Mode Indicator (VR Touch)
 /// - Zero-configuration procedural canvas generator (auto-attaches to VR camera)
 /// - Pre-allocated string builders for zero GC heap allocation per frame
 /// </summary>
@@ -35,9 +36,6 @@ public class VRFlightHUD : MonoBehaviour
     [Tooltip("Overall scale of the HUD canvas in VR space.")]
     [Range(0.0003f, 0.002f)]
     public float hudScale = 0.00065f;
-
-    [Tooltip("Key on keyboard to toggle HUD visibility on/off.")]
-    public Key toggleKey = Key.H;
 
     [Header("Ground Radar / AGL Sensor")]
     [Tooltip("LayerMask used to calculate Above Ground Level (AGL) altitude.")]
@@ -87,9 +85,20 @@ public class VRFlightHUD : MonoBehaviour
 
     /// <summary>
     /// Locates drone references and constructs the procedural diegetic HUD canvas.
+    /// Strictly restricted to manual pilot flight missions (Mission 1 and Mission 2).
     /// </summary>
     private void Awake()
     {
+        string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        if (sceneName != "Mission1" && sceneName != "Mission2")
+        {
+            enabled = false;
+            GameObject existingCanvas = GameObject.Find("VR_Flight_HUD_Canvas");
+            if (existingCanvas != null) Destroy(existingCanvas);
+            Destroy(this);
+            return;
+        }
+
         ResolveReferences();
         CreateProceduralHudCanvas();
     }
@@ -131,20 +140,52 @@ public class VRFlightHUD : MonoBehaviour
         }
     }
 
+    // VR Input Tracking for Left Controller 'Y' Button
+    private UnityEngine.XR.InputDevice _cachedLeftController;
+    private float _nextLeftCheckTime = 0f;
+    private bool _wasYPressed = false;
+
     /// <summary>
-    /// Checks toggle keys and refreshes HUD instrument indicators each frame.
+    /// Checks and caches the left VR controller device for reading the 'Y' button.
+    /// </summary>
+    private void CheckLeftController()
+    {
+        if (!_cachedLeftController.isValid && Time.unscaledTime >= _nextLeftCheckTime)
+        {
+            _nextLeftCheckTime = Time.unscaledTime + 2.0f;
+            var list = new List<UnityEngine.XR.InputDevice>();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
+                UnityEngine.XR.InputDeviceCharacteristics.Left | UnityEngine.XR.InputDeviceCharacteristics.Controller, list);
+            if (list.Count > 0) _cachedLeftController = list[0];
+        }
+    }
+
+    /// <summary>
+    /// Checks VR Left Controller 'Y' button toggle and refreshes HUD instrument indicators each frame.
     /// </summary>
     private void Update()
     {
-        // Toggle input check (Keyboard 'H' or Gamepad D-pad Up)
-        var kb = Keyboard.current;
-        if (kb != null && kb[toggleKey].wasPressedThisFrame)
+        bool toggleRequested = false;
+
+        // VR Left Controller 'Y' Button (Secondary Button on Left Touch Controller)
+        CheckLeftController();
+        if (_cachedLeftController.isValid && _cachedLeftController.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isYPressed))
         {
-            ToggleHud();
+            if (isYPressed)
+            {
+                if (!_wasYPressed)
+                {
+                    _wasYPressed = true;
+                    toggleRequested = true;
+                }
+            }
+            else
+            {
+                _wasYPressed = false;
+            }
         }
 
-        var gp = Gamepad.current;
-        if (gp != null && gp.dpad.up.wasPressedThisFrame)
+        if (toggleRequested)
         {
             ToggleHud();
         }
@@ -218,7 +259,7 @@ public class VRFlightHUD : MonoBehaviour
         // 5. Flight Mode & Arming
         _modeSb.Clear();
         string armStatus = droneController.isFlightEnabled ? "<color=#00FF66>ARMED</color>" : "<color=#FF3333>DISARMED</color>";
-        string inputMode = droneController.useGamepad ? "GAMEPAD" : "VR TOUCH";
+        string inputMode = "VR TOUCH";
         _modeSb.Append(armStatus).Append(" | ").Append(inputMode);
         if (_flightModeText != null) _flightModeText.text = _modeSb.ToString();
 

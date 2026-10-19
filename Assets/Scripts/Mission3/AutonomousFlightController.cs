@@ -76,6 +76,11 @@ public class AutonomousFlightController : MissionBase
         initialPosition = transform.position;
         initialRotation = transform.rotation;
         manualController = GetComponent<DroneController>();
+        if (manualController != null && !isSwarmMode)
+        {
+            manualController.SetFlightEnabled(false);
+            manualController.enabled = false;
+        }
 
         Transform labelTransform = transform.Find("Label");
         if (labelTransform != null) minimapLabel = labelTransform;
@@ -84,6 +89,12 @@ public class AutonomousFlightController : MissionBase
     protected override void Start()
     {
         base.Start();
+
+        if (manualController != null && !isSwarmMode)
+        {
+            manualController.SetFlightEnabled(false);
+            manualController.enabled = false;
+        }
 
         if (showZonesInGame && !isSwarmMode)
         {
@@ -262,6 +273,23 @@ public class AutonomousFlightController : MissionBase
                         }
                     }
                 }
+
+                // Continuous check: Has the drone entered or reached proximity to any target end zone?
+                if (targetZones != null)
+                {
+                    foreach (Collider zone in targetZones)
+                    {
+                        if (zone != null)
+                        {
+                            if (zone.bounds.Contains(transform.position) || Vector3.Distance(transform.position, zone.bounds.center) <= 6.0f)
+                            {
+                                Debug.Log("[AutonomousFlightController] Reached End Line (FinalScanZone)! Completing Mission 3.");
+                                CompleteMissionSuccess();
+                                yield break;
+                            }
+                        }
+                    }
+                }
                 
                 yield return new WaitForFixedUpdate();
             }
@@ -297,20 +325,50 @@ public class AutonomousFlightController : MissionBase
             yield break; 
         }
 
-        Debug.Log("Flight Plan Complete! Landing...");
-        VRHapticFeedback.Success();
-        isFlying = false;
-        
-        if (rb != null) rb.useGravity = true;
-        if (manualController != null && !isSwarmMode) manualController.enabled = true; // Only give control back if not in swarm mode
+        Debug.Log("[AutonomousFlightController] Flight Plan Complete! Completing mission at end line.");
+        CompleteMissionSuccess();
+    }
 
-        if (!missionComplete)
+    /// <summary>
+    /// Gracefully completes Mission 3 upon reaching the end line / final scan zone.
+    /// Stabilizes the drone, prevents plumetting, keeps manual flight disabled, and submits results.
+    /// </summary>
+    private void CompleteMissionSuccess()
+    {
+        if (missionComplete) return;
+        missionComplete = true;
+        isFlying = false;
+
+        if (flightCoroutine != null)
         {
-            missionComplete = true;
-            if (!isSwarmMode)
-            {
-                FinishMission("completed");
-            }
+            StopCoroutine(flightCoroutine);
+            flightCoroutine = null;
+        }
+
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.useGravity = false; // Hover stably at end line without falling
+        }
+
+        if (manualController != null)
+        {
+            manualController.SetFlightEnabled(false);
+            manualController.enabled = false;
+        }
+
+        VRHapticFeedback.Success();
+        Debug.Log("[AutonomousFlightController] Drone reached the end line! Mission 3 Complete.");
+
+        if (!isSwarmMode)
+        {
+            FinishMission("completed");
+        }
+        else if (OnFlightComplete != null)
+        {
+            OnFlightComplete.Invoke(this);
         }
     }
 
@@ -327,35 +385,41 @@ public class AutonomousFlightController : MissionBase
         // 1. Accuracy Check
         foreach (Collider zone in targetZones)
         {
+            if (zone == null) continue;
             bool zoneHit = false;
 
             foreach (Transform waypoint in flightPath)
             {
-                // Unity checks if the waypoint is physically inside the invisible box
-                if (zone.bounds.Contains(waypoint.position))
+                if (waypoint != null && (zone.bounds.Contains(waypoint.position) || Vector3.Distance(waypoint.position, zone.bounds.center) <= 8f))
                 {
                     zoneHit = true;
                     break;
                 }
             }
 
+            if (!zoneHit && (zone.bounds.Contains(transform.position) || Vector3.Distance(transform.position, zone.bounds.center) <= 8f || missionComplete))
+            {
+                zoneHit = true;
+            }
+
             if (zoneHit)
             {
-                Debug.Log("Successfully scanned a target zone!");
+                Debug.Log("[AutonomousFlightController] Successfully reached target zone!");
             }
             else
             {
                 score -= pointsPerZone;
-                Debug.LogWarning($"Missed a zone. -{pointsPerZone} points.");
+                Debug.LogWarning($"[AutonomousFlightController] Missed target zone. -{pointsPerZone} points.");
             }
         }
 
-        // 2. Efficiency Check: Don't let them spam waypoints
-        if (flightPath.Count > targetZones.Length)
+        // 2. Efficiency Check: Allow reasonable waypoints for city street navigation
+        int allowedWaypoints = Mathf.Max(targetZones.Length + 4, 5);
+        if (flightPath.Count > allowedWaypoints)
         {
-            int extraPoints = flightPath.Count - targetZones.Length;
-            score -= (extraPoints * 5f);
-            Debug.Log($"Efficiency Penalty: -{extraPoints * 5f} points for messy flight plan.");
+            int extraPoints = flightPath.Count - allowedWaypoints;
+            score -= (extraPoints * 3f);
+            Debug.Log($"[AutonomousFlightController] Efficiency Penalty: -{extraPoints * 3f} points for extra waypoints.");
         }
 
         // 3. Time Penalty Check
@@ -363,7 +427,7 @@ public class AutonomousFlightController : MissionBase
         float secondsOver = Mathf.Max(0f, timeTaken - targetTimeSeconds);
         float timePenalty = secondsOver * timePenaltyPerSecond;
         score -= timePenalty;
-        Debug.Log($"Time taken: {timeTaken:F1}s (Target: {targetTimeSeconds:F1}s). Time Penalty: -{timePenalty:F1} points.");
+        Debug.Log($"[AutonomousFlightController] Time taken: {timeTaken:F1}s (Target: {targetTimeSeconds:F1}s). Time Penalty: -{timePenalty:F1} points.");
 
         return Mathf.Clamp(Mathf.Round(score), 0f, 100f);
     }
@@ -388,14 +452,16 @@ public class AutonomousFlightController : MissionBase
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.name == "FinalScanZone" && !missionComplete)
+        if (missionComplete) return;
+
+        bool isEndLine = other.gameObject.name.Contains("FinalScanZone") || 
+                         other.CompareTag("Finish") ||
+                         (targetZones != null && System.Array.Exists(targetZones, z => z != null && z.gameObject == other.gameObject));
+
+        if (isEndLine)
         {
-            Debug.Log("Drone entered FinalScanZone. Mission Complete!");
-            missionComplete = true;
-            if (!isSwarmMode)
-            {
-                FinishMission("completed");
-            }
+            Debug.Log($"[AutonomousFlightController] Drone entered end line trigger '{other.gameObject.name}'. Mission Complete!");
+            CompleteMissionSuccess();
         }
     }
 
@@ -408,7 +474,11 @@ public class AutonomousFlightController : MissionBase
         VRHapticFeedback.Warning();
         if (flightCoroutine != null) StopCoroutine(flightCoroutine);
 
-        if (manualController != null) manualController.enabled = false;
+        if (manualController != null)
+        {
+            manualController.SetFlightEnabled(false);
+            manualController.enabled = false;
+        }
 
         flightPath.Clear();
         currentWaypointIndex = 0;
@@ -470,7 +540,12 @@ public class AutonomousFlightController : MissionBase
             rb.angularVelocity = Vector3.zero;
         }
 
-        if (manualController != null && !isSwarmMode) manualController.enabled = true;
+        // Mission 3 is strictly autonomous; keep manual flight controls disabled
+        if (manualController != null)
+        {
+            manualController.SetFlightEnabled(false);
+            manualController.enabled = false;
+        }
 
         if (pathLine != null)
         {
@@ -600,7 +675,7 @@ public class AutonomousFlightController : MissionBase
             rb.isKinematic = false;
             rb.useGravity = true;
         }
-        if (manualController != null) manualController.enabled = true;
+        if (manualController != null && isSwarmMode) manualController.enabled = true;
         
         if (onComplete != null) onComplete.Invoke();
     }

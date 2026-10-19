@@ -31,7 +31,7 @@ public class DroneBorderControl : MonoBehaviour
     void OnTriggerEnter(Collider other)
     {
         var afc = GetComponent<AutonomousFlightController>();
-        if (afc != null && afc.isSwarmMode) return;
+        if (afc != null) return;
 
         if (other.CompareTag(borderTag))
         {
@@ -43,7 +43,7 @@ public class DroneBorderControl : MonoBehaviour
     void OnCollisionEnter(Collision collision)
     {
         var afc = GetComponent<AutonomousFlightController>();
-        if (afc != null && afc.isSwarmMode) return;
+        if (afc != null) return;
 
         if (collision.gameObject.CompareTag(borderTag) || collision.gameObject.CompareTag(environmentTag))
         {

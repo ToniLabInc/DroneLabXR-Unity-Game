@@ -5,8 +5,8 @@ using System.Collections.Generic;
 using UnityEngine.XR;
 
 /// <summary>
-/// Controls the VR login scene user interface, routing inputs across physical VR controllers,
-/// gamepads, and keyboards to authenticate or enter guest mode.
+/// Controls the VR login scene user interface, routing inputs via Meta Quest Touch controllers
+/// to authenticate, enter guest mode, or exit the application.
 /// </summary>
 public class VRLoginManager : MonoBehaviour
 {
@@ -60,6 +60,11 @@ public class VRLoginManager : MonoBehaviour
     /// Preallocated left controller device buffer.
     /// </summary>
     private List<UnityEngine.XR.InputDevice> cachedLeftVRDevices = new List<UnityEngine.XR.InputDevice>();
+
+    /// <summary>
+    /// Debounce flag for right controller 'A' button presses.
+    /// </summary>
+    private bool _isVRAButtonPressed = false;
 
     /// <summary>
     /// Debounce flag for right controller 'B' button presses.
@@ -143,16 +148,14 @@ public class VRLoginManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Polls cross-platform inputs each frame for login triggers or quit requests.
+    /// Polls VR controller inputs each frame for login triggers, guest bypass, or quit requests.
     /// </summary>
     private void Update()
     {
         bool triggerLogin = false;
         bool exitRequested = false;
 
-        ProcessKeyboardInput(ref triggerLogin, ref exitRequested);
-        ProcessGamepadInput(ref triggerLogin, ref exitRequested);
-        ProcessVRRightController(ref exitRequested);
+        ProcessVRRightController(ref triggerLogin, ref exitRequested);
         ProcessVRLeftController();
 
         if (exitRequested)
@@ -168,58 +171,11 @@ public class VRLoginManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Evaluates keyboard keystrokes for Enter, Space, G (Guest), or Escape/B (Quit).
+    /// Reads OpenXR right controller buttons: 'A' to attempt login, 'B' to exit application.
     /// </summary>
-    /// <param name="triggerLogin">Out parameter set true if Enter/Space pressed.</param>
-    /// <param name="exitRequested">Out parameter set true if Esc/B pressed.</param>
-    private void ProcessKeyboardInput(ref bool triggerLogin, ref bool exitRequested)
-    {
-        var kb = Keyboard.current;
-        if (kb == null) return;
-
-        if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
-        {
-            triggerLogin = true;
-        }
-        if (kb.gKey.wasPressedThisFrame)
-        {
-            LoginAsGuest();
-        }
-        if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
-        {
-            exitRequested = true;
-        }
-    }
-
-    /// <summary>
-    /// Evaluates gamepad inputs for A/Start (Login), X/Select (Guest), or B (Quit).
-    /// </summary>
-    /// <param name="triggerLogin">Out parameter set true if A/Start pressed.</param>
-    /// <param name="exitRequested">Out parameter set true if B pressed.</param>
-    private void ProcessGamepadInput(ref bool triggerLogin, ref bool exitRequested)
-    {
-        var gp = Gamepad.current;
-        if (gp == null) return;
-
-        if (gp.buttonSouth.wasPressedThisFrame || gp.startButton.wasPressedThisFrame)
-        {
-            triggerLogin = true;
-        }
-        if (gp.xButton.wasPressedThisFrame || gp.selectButton.wasPressedThisFrame)
-        {
-            LoginAsGuest();
-        }
-        if (gp.buttonEast.wasPressedThisFrame || gp.bButton.wasPressedThisFrame)
-        {
-            exitRequested = true;
-        }
-    }
-
-    /// <summary>
-    /// Reads OpenXR right controller secondary button ('B') to trigger application quit.
-    /// </summary>
+    /// <param name="triggerLogin">Out parameter set true if the 'A' button was pressed.</param>
     /// <param name="exitRequested">Out parameter set true if the 'B' button was pressed.</param>
-    private void ProcessVRRightController(ref bool exitRequested)
+    private void ProcessVRRightController(ref bool triggerLogin, ref bool exitRequested)
     {
         cachedVRDevices.Clear();
         UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
@@ -228,7 +184,22 @@ public class VRLoginManager : MonoBehaviour
 
         if (cachedVRDevices.Count > 0)
         {
-            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
+            // Primary button ('A') -> Attempt Login
+            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool aPressed) && aPressed)
+            {
+                if (!_isVRAButtonPressed)
+                {
+                    _isVRAButtonPressed = true;
+                    triggerLogin = true;
+                }
+            }
+            else
+            {
+                _isVRAButtonPressed = false;
+            }
+
+            // Secondary button ('B') -> Exit
+            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool bPressed) && bPressed)
             {
                 if (!_isVRBButtonPressed)
                 {

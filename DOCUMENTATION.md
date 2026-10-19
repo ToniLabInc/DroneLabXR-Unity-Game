@@ -16,7 +16,7 @@
 - [5. Core Systems](#5-core-systems)
   - [5.1 Game Manager](#51-game-manager)
   - [5.2 Drone Controller - Flight Physics](#52-drone-controller---flight-physics)
-    - [Input Processing and Multi-Platform Controls](#input-processing-and-multi-platform-controls)
+    - [Input Processing and VR Flight Controls](#input-processing-and-vr-flight-controls)
     - [Physics Parameters](#physics-parameters)
     - [Physics Application (FixedUpdate)](#physics-application-fixedupdate)
     - [Flight Arming and Pre-Flight Lockdown](#flight-arming-and-pre-flight-lockdown)
@@ -203,7 +203,7 @@ graph TB
 | **Render Pipeline** | Universal RP (URP) | 17.0.3 (Mobile RP Asset) | Single-pass instanced mobile forward rendering |
 | **XR Framework** | XR Interaction Toolkit | 3.3.1 | VR controller tracking, interactables, and input bindings |
 | **XR Runtime** | OpenXR Plugin | 1.17.0 (Oculus Touch Controller Profile) | Standardized hardware abstraction layer |
-| **Input System** | Unity Input System | 1.13.1 | Action-based input handling with keyboard/gamepad fallbacks |
+| **Input System** | Unity Input System | 1.13.1 | Action-based VR controller input handling (OpenXR Touch) |
 | **Video Streaming** | Unity WebRTC | 3.0.0 (WHIP protocol) | Hardware-accelerated H.264 camera stream publishing |
 | **Media Server** | MediaMTX | v1.x (Port 18889, Media UDP 18189) | Real-time WebRTC WHIP ingestion and WHEP dashboard relay |
 | **Chat Protocol** | Socket.IO Client for Unity | EngineIO v4, WebSocket transport | Bidirectional wrist-mounted text communications (Port 15000) |
@@ -238,8 +238,8 @@ graph LR
 
 | Scene Name | Primary Script | Core Mechanics | Pedagogical Objective |
 | :--- | :--- | :--- | :--- |
-| `Login` | `VRLoginManager.cs` | 1-button dev login, virtual keyboard input, server configuration | Trainee authentication and JWT credential acquisition |
-| `Menu` | `MainMenu.cs` | 3D tactile buttons, screen fader transitions, remote hotkeys | Mission curriculum selection and orientation |
+| `Login` | `VRLoginManager.cs` | 1-button dev login, Quest OS virtual keyboard, server configuration | Trainee authentication and JWT credential acquisition |
+| `Menu` | `MainMenu.cs` | 3D tactile buttons, screen fader transitions, VR B-button exit | Mission curriculum selection and orientation |
 | `Mission1` | `GameManager.cs` | Sky beacons, ring gates (`RingCheckpoint`), hover zones (`HoverCheckpoint`) | Throttle, pitch, roll, and hover altitude mastery |
 | `Mission2` | `FollowMissionManager.cs` | Target tracking, FPV cockpit camera (`VRDroneFPV`), in-place reset | Surveillance flight and high-speed target pursuit |
 | `Mission3` | `MapPlanner.cs` | Minimap table raycasting, grid snapping, autonomous flight execution | Waypoint planning and autonomous mission execution |
@@ -263,14 +263,14 @@ graph TD
     INIT[Scene Loaded / Awake] --> ENFORCE_FPS[Lock 90 FPS Refresh on Quest 3S]
     ENFORCE_FPS --> START[StartMission: Record missionStartTime & Publish Event]
     START --> RUN[Mission Execution & VR Headset Polling]
-    RUN -->|B Button / Esc / Gamepad East| ABORT[ExitMission: CalculateAbortGrade]
+    RUN -->|Right Controller B Button| ABORT[ExitMission: CalculateAbortGrade]
     RUN -->|Objectives Reached / Complete| FINISH[FinishMission: CalculateFinalGrade]
     ABORT --> SUBMIT[SubmitGradeAndExit via ServiceLocator]
     FINISH --> SUBMIT
     SUBMIT --> FADE[VRScreenFader FadeOut & Return to Menu]
 ```
 
-- **Universal VR Abort System:** Constantly monitors Right-Hand VR Controller 'B' button (via pre-allocated buffer), Gamepad East, and Keyboard Escape/B. Dismisses the session and safely returns to the Main Menu with partial credit without stalling the headset.
+- **Universal VR Abort System:** Constantly monitors Right-Hand VR Controller 'B' button (via pre-allocated buffer). Dismisses the session and safely returns to the Main Menu with partial credit without stalling the headset.
 - **Service Locator Integration:** Dispatches grades through `ServiceLocator.TryGet<ISessionService>()` (or `SessionManager`), decoupling mission logic from backend networking.
 - **Inherited Concrete Modules:**
   - Mission 1: `GameManager.cs` (`: MissionBase`)
@@ -315,21 +315,21 @@ protected override float CalculateFinalGrade()
 
 `DroneController` implements a full 6-DOF multirotor flight model driven by Unity's `Rigidbody` physics engine. All aerodynamic forces and torques are evaluated inside `FixedUpdate` to ensure deterministic behavior regardless of display framerate.
 
-#### Input Processing and Multi-Platform Controls
+#### Input Processing and VR Flight Controls
 
-The controller provides seamless multi-tier input arbitration:
+Flight controls are exclusively driven by Meta Quest Touch controllers via OpenXR and the Strategy pattern (`VRTouchFlightInputStrategy`):
 
-1. **VR Motion Controllers (Primary):** Thumbsticks read via `InputActionReference` bindings (`leftThumbstick`, `rightThumbstick`). If unassigned, direct OpenXR hardware feature polling (`UnityEngine.XR.CommonUsages.primary2DAxis`) acts as an immediate fallback.
-2. **Gamepad / Remote Lab Mode:** Standard USB/Bluetooth gamepad thumbsticks automatically take priority upon touch. When operating via Gamepad remotely (e.g. headset resting on a lab workbench), `LateUpdate` smoothly transitions the XR camera rig behind the drone into a third-person chase camera.
-3. **Keyboard Fallback:** WASD keys (Throttle & Yaw) and Arrow keys (Pitch & Roll) allow seamless PC playtesting.
-4. **Input Mode Toggling:** Mode toggle between VR and Gamepad is triggered via Keyboard 'G' or Gamepad Select button.
+- **Left Controller Thumbstick:** Controls vertical climb/descent (Throttle) and yaw rotation. Proportional micro-haptic rumble provides tactile motor throttle feedback on the left controller.
+- **Right Controller Thumbstick:** Controls cyclic pitch (forward/back) and lateral bank/strafe (roll).
+- **Hardware Fallback:** If `InputActionReference` bindings are unassigned, direct OpenXR hardware feature polling (`UnityEngine.XR.CommonUsages.primary2DAxis`) acts as an immediate fallback.
+- **Input Deadband:** An adjustable deadzone (default $0.20$) filters out analog thumbstick drift.
 
-| Flight Channel | VR Controller Input | Gamepad Input | Keyboard Input | Aerodynamic Effect |
-| :--- | :--- | :--- | :--- | :--- |
-| **Throttle** | Left Thumbstick ↑ / ↓ | Left Thumbstick ↑ / ↓ | W / S | Vertical lift force along drone local Y-axis |
-| **Yaw** | Left Thumbstick ← / → | Left Thumbstick ← / → | D / A | Angular rotation around world Y-axis |
-| **Pitch** | Right Thumbstick ↑ / ↓ | Right Thumbstick ↑ / ↓ | Up / Down | Forward / backward tilt and lateral translation |
-| **Roll** | Right Thumbstick ← / → | Right Thumbstick ← / → | Right / Left | Left / right bank tilt and lateral strafing |
+| Flight Channel | VR Controller Input (OpenXR Touch) | Aerodynamic Effect |
+| :--- | :--- | :--- |
+| **Throttle** | Left Thumbstick ▲ / ▼ | Vertical lift force along drone local Y-axis |
+| **Yaw** | Left Thumbstick ◄ / ► | Angular rotation around world Y-axis |
+| **Pitch** | Right Thumbstick ▲ / ▼ | Forward / backward tilt and lateral translation |
+| **Roll** | Right Thumbstick ◄ / ► | Left / right bank tilt and lateral strafing |
 
 #### Physics Parameters
 
@@ -455,7 +455,7 @@ A dedicated camera GameObject (`StreamCamera`) present in the training scenes us
 
 #### VRFlightHUD.cs — Diegetic VR FPV Flight Goggles OSD
 
-**Script:** `VRFlightHUD.cs` · **Input:** Toggle via `'H'` or Gamepad D-pad Up
+**Script:** `VRFlightHUD.cs` · **Input:** Toggle via VR Left Controller `'Y'` button (Secondary Button)
 
 Provides an authentic first-person flight instruments on-screen display (OSD) modeled after commercial DJI and Betaflight FPV goggles:
 - **Artificial Horizon & Pitch Ladder:** Real-time roll stabilization with a pitch ladder (`+15°` / `-15°`) showing immediate craft attitude.
@@ -463,7 +463,7 @@ Provides an authentic first-person flight instruments on-screen display (OSD) mo
 - **Ground Radar Altitude (AGL):** Employs downward raycasting to calculate true Above Ground Level height alongside absolute MSL altitude.
 - **360° Digital Compass Tape:** Displays cardinal direction (`N`, `NE`, `E`, etc.) and heading in degrees ($000^\circ - 359^\circ$).
 - **Throttle & Motor Load:** Instantaneous display of throttle stick input ($0 - 100\%$) and motor thrust load ratio.
-- **Flight Status & Mode:** Displays active control strategy (`VR TOUCH`, `GAMEPAD`, `KEYBOARD`) and arming safety status (`ARMED` / `DISARMED`).
+- **Flight Status & Mode:** Displays active control strategy (`VR TOUCH`) and arming safety status (`ARMED` / `DISARMED`).
 - **Zero-GC Pre-allocated Rendering:** Generates a lightweight WorldSpace Canvas attached directly to the VR camera. Utilizes reusable `StringBuilder` buffers to achieve **0 bytes** of heap allocation per frame.
 
 #### VRComfortVignette.cs — Dynamic Peripheral Comfort Tunneling
@@ -486,19 +486,19 @@ graph TD
     FREEZE --> CARD[Spawn Holographic Card 1.35m in Front of Headset]
     CARD --> ANCHOR[Anchor to XR Rig Transform with Zero Head Judder]
     ANCHOR --> WAIT{Player Confirms Ready?}
-    WAIT -->|Trigger / Primary / Gamepad / Space| CONFIRM[ConfirmReadyAndLaunch]
+    WAIT -->|VR Trigger / Primary Button A| CONFIRM[ConfirmReadyAndLaunch]
     CONFIRM --> ARM[Arm Flight Controls, Unpause AI, Start Mission Timer]
     ARM --> HAPTIC[Haptic Success Pulse & Audio Chime]
     HAPTIC --> FADE[Fade Out Canvas & Destroy Briefing Object]
 ```
 
 - **Spatial Rig Anchoring:** Spawns precisely $1.35\text{m}$ in front of the headset at eye-level ($\Delta y = -0.05\text{m}$) and parents directly to the XR Rig root transform. Normal head rotation does **not** move the card, eliminating visual swimming, ghosting, and VR motion sickness. If the trainee turns away by more than $60^\circ$ or moves beyond bounds, it smoothly re-centers.
-- **Mission Content Generation:** Automatically parses active scene name and constructs a multi-section holographic card displaying mission badge, title, tactical objectives, control schemes (VR controllers, Gamepad, Keyboard), and grading rules.
+- **Mission Content Generation:** Automatically parses active scene name and constructs a multi-section holographic card displaying mission badge, title, tactical objectives, VR controller controls scheme, and grading rules.
 - **Simulation Interlock:**
   - Calls `DroneController.SetFlightEnabled(false)` to prevent premature takeoff.
   - Calls `EnemyDroneWaypoint.SetPaused(true)` in Mission 2.
   - Calls `GameManager.StartMissionTimer()` upon launch so briefing reading time never penalizes the student's grade.
-- **Input Confirmation:** Listens across all platforms: VR controller triggers/primary buttons (A/X), Gamepad South/Triggers, Keyboard Space/Enter, or Mouse Click.
+- **Input Confirmation:** Listens for VR controller trigger pull or primary button (A) on Meta Quest Touch controllers.
 
 #### VRHapticFeedback.cs - Universal Tactile Feedback
 
@@ -546,16 +546,15 @@ Cleans up obsolete tracking components (`TrackedPoseDriver`, `XRController`) dur
 
 Manages trainee navigation across all curriculum modules.
 - **Tactile Scene Loading:** Mission buttons load targets via `VRScreenFader.FadeOutAndLoadScene("MissionX", 0.4f)` accompanied by `VRHapticFeedback.Click()`.
-- **Remote Shortcuts:**
-  - Keyboard keys `1`–`5` or Gamepad D-pad Up/Right/Down/Left & Right Shoulder trigger Missions 1–5 directly.
-  - VR Right Controller 'B' button, Gamepad East, or Keyboard Escape exits the simulation.
+- **VR Controller Shortcuts:**
+  - VR Right Controller 'B' button exits the simulation.
 
 ### VRLoginManager.cs and AuthManager.cs - Authentication UI
 
 Provides standalone headset authentication and instructor bypass:
 - **1-Button Quick Login:** Pre-fills `defaultUsername = "student1"` and `defaultPassword = "Xr7-903bf3878e32d26c"` if inputs are left blank, enabling rapid lab testing.
 - **Server Configuration:** Pre-fills `serverIpInput` with `NetworkConfig.HOST` (`172.28.22.189`).
-- **Input Detection:** Keyboard Enter/Space or Gamepad South/Start triggers login; Escape or VR 'B' button exits.
+- **Input Detection:** Right Controller 'A' button attempts login; Left Controller 'X'/'Y' enters offline guest mode; Right Controller 'B' button exits application.
 
 ### Tactile 3D Button Systems
 
@@ -627,7 +626,7 @@ $$\text{Final Grade} = \text{clamp}(\text{Base Grade} - \text{Time Penalty},\; 0
 `VRDroneFPV` eliminates VR motion sickness through five integrated systems:
 1. **Horizon Stabilization:** Pitch and roll are completely stripped from the camera rig base. The VR horizon stays perfectly level with the trainee's vestibular inner ear:
    $$\mathbf{R}_{\text{rig}} = \text{Quaternion.Euler}(0,\; \text{droneYaw},\; 0)$$
-2. **Dual Perspective Modes:** Trainees toggle in real-time between **Cockpit FPV** (1:1 lock at drone canopy $+0.3\text{m}$ height, zero latency) and **3rd-Person Chase View** ($2.8\text{m}$ distance, $1.2\text{m}$ height, where the drone acts as a visual rest frame) via Left Controller Primary Button ('X'), Right Grip, or keyboard 'V'.
+2. **Dual Perspective Modes:** Trainees toggle in real-time between **Cockpit FPV** (1:1 lock at drone canopy $+0.3\text{m}$ height, zero latency) and **3rd-Person Chase View** ($2.8\text{m}$ distance, $1.2\text{m}$ height, where the drone acts as a visual rest frame) via Left Controller Primary Button ('X') or Right Grip.
 3. **Dynamic Comfort Tunneling (Vignette):** Automatically constricts peripheral vision during high linear speed ($> 2.5\text{ m/s}$) or rapid yaw turning ($> 23^\circ/\text{s}$), eliminating peripheral optical flow.
 4. **Visual Rest Frame Reticle:** A stationary central HUD reticle provides an internal anchor point for the brain.
 5. **Drone Mesh Culling:** Automatically hides player drone body geometry in FPV mode to prevent camera clipping, re-enabling it in 3rd-person chase mode.
@@ -692,7 +691,6 @@ $$\vec{P}_{\text{world}}.y = \text{flightAltitude}$$
 - Controller raycast against the table surface calculates grid-snapped coordinates ($\text{gridSize} = 0.05\text{m}$).
 - A ghost marker smoothly interpolates (`Vector3.Lerp` at $15\text{s}^{-1}$) to the snapped position, eliminating visual jitter at grid boundaries.
 - Pressing trigger instantiates a mini map pin, spawns a corresponding real-world waypoint, updates the `LineRenderer` flight trajectory, and pulses `VRHapticFeedback.Click()`.
-- Supports remote auto-planning via Keyboard 'P' or Gamepad 'Y'.
 
 #### Autonomous Flight Execution
 
@@ -745,7 +743,7 @@ public class QuestionData
 
 #### Answer Validation, Feedback and Review Window
 
-- Trainees select answers via VR laser pointer, Gamepad buttons (A/B/X/Y or D-pad), or Keyboard (A/B/C/D or 1/2/3/4).
+- Trainees select answers via the VR laser pointer and trigger click.
 - **Correct Answer:** Selected button turns green, plays chime, triggers `VRHapticFeedback.Success()`, and increments score.
 - **Incorrect Answer:** Selected button turns red, plays buzzer, triggers `VRHapticFeedback.Warning()`, and highlights the correct option in green.
 - **Review Delay:** Enforces a 3.0-second delay (`NextQuestionRoutine`) allowing trainees to review the explanation before presenting the next question.
@@ -1134,9 +1132,16 @@ Assets/Scripts/
 │   └── DroneFollow.cs              # Third-person smooth follow camera
 ├── Core/
 │   ├── DroneBorderControl.cs       # 3D boundary collision geofencing
-│   ├── DroneController.cs          # 6-DOF aerodynamic flight physics & multi-tier input
+│   ├── DroneController.cs          # 6-DOF aerodynamic flight physics & VR Touch input
 │   ├── DroneEngineAudio.cs         # Dual-blended motor load & VR 3D spatial audio
-│   └── GameManager.cs              # Per-scene singleton score & time grading manager
+│   ├── DroneWindAudio.cs           # Procedural DSP aerodynamic wind rush synthesizer
+│   ├── FlightInput/
+│   │   ├── IFlightInputStrategy.cs # Strategy interface for flight input
+│   │   └── VRTouchFlightInputStrategy.cs # OpenXR Touch controller flight input strategy
+│   ├── GameManager.cs              # Per-scene singleton score & time grading manager
+│   ├── MissionBase.cs              # Template Method lifecycle pattern for missions
+│   ├── MissionEventBus.cs          # Decoupled static event broker
+│   └── Services/                   # Service locator and core interfaces
 ├── Editor/
 │   ├── SpriteProcessor.cs          # Editor sprite asset post-processor
 │   └── URPMaterialFixer.cs         # URP shader material repair utility
@@ -1215,7 +1220,7 @@ All services operate on the unified server host (`NetworkConfig.HOST`, default `
 - **OpenXR Plugin (1.17.0):** OpenXR runtime for Meta Quest.
 - **Unity WebRTC (3.0.0):** Hardware-accelerated video streaming.
 - **SocketIOClient (EngineIO v4):** Real-time text communications.
-- **Unity Input System (1.13.1):** Action-based multi-platform input.
+- **Unity Input System (1.13.1):** Action-based VR controller input.
 - **Universal RP (17.0.3):** Mobile-optimized render pipeline.
 
 ### 13.3 Player Settings (Meta Quest Target)

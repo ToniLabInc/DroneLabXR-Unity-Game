@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 
 /// <summary>
 /// Provides animated scale transitions, audio cues, and VR controller haptic pulses
-/// for standard Unity UI buttons upon pointer hover, click, gamepad selection, and submit events.
+/// for standard Unity UI buttons upon pointer hover, laser click, and submit events.
 /// </summary>
 public class FancyButton : MonoBehaviour, 
     IPointerEnterHandler, IPointerExitHandler, 

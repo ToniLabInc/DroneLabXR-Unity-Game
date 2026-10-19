@@ -18,7 +18,7 @@ using UnityEngine.XR;
 ///    Remains completely stationary and rock-solid while reading (NO micro-stutter or Lerp judder).
 ///    Only re-centers if the player turns around more than 60 degrees.
 /// 4. Presents clear objectives, flight/laser controls, and scoring tips.
-/// 5. Waits until the user confirms they are READY (VR Trigger pull, Button 'A', Gamepad, Space/Enter, or Click).
+/// 5. Waits until the user confirms they are READY (VR Trigger pull or Button 'A').
 /// 6. Safely disarms flight controls and halts timers while reading so no time penalty is accrued.
 /// </summary>
 public class VRMissionBriefing : MonoBehaviour
@@ -61,7 +61,7 @@ public class VRMissionBriefing : MonoBehaviour
         public string objectives = "• Take off and stabilize your drone in the hover zone.\n• Fly sequentially through all 4 green checkpoint rings.\n• Maintain steady control and finish under 60 seconds.";
         /// <summary>Bulleted list of flight controller stick inputs and shortcut buttons.</summary>
         [TextArea(3, 5)]
-        public string controls = "• Left Stick: Throttle (Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• 'B' Button / Esc: Return to Main Menu";
+        public string controls = "• Left Stick: Throttle (Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• 'B' Button: Return to Main Menu";
         /// <summary>Advice regarding scoring criteria and performance evaluation.</summary>
         [TextArea(2, 3)]
         public string gradingTips = "Evaluation is based on clean checkpoint navigation and completion time.";
@@ -333,7 +333,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "FLIGHT FOUNDATIONS",
                     category = "BASIC FLIGHT & RING COURSE",
                     objectives = "• Take off and stabilize your quadcopter in the hover zone.\n• Fly sequentially through all green checkpoint rings.\n• Maintain smooth flight lines and complete under 60 seconds.",
-                    controls = "• [LEFT STICK]  ▲/▼ Altitude Climb/Lower  |  ◄/► Yaw Rotate\n• [RIGHT STICK] ▲/▼ Pitch Forward/Back  |  ◄/► Roll Strafe\n• Click Left Stick (L3): Recenter Headset View\n• Left 'X' / Grip: Toggle FPV / 3rd-Person Chase View\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• [LEFT STICK]  ▲/▼ Altitude Climb/Lower  |  ◄/► Yaw Rotate\n• [RIGHT STICK] ▲/▼ Pitch Forward/Back  |  ◄/► Roll Strafe\n• Click Left Stick (L3): Recenter Headset View\n• Left 'X' / Grip: Toggle FPV / 3rd-Person Chase View\n• Left 'Y': Toggle FPV Flight HUD / Instrument Panel\n• Controller 'B' Button: Return to Main Menu",
                     gradingTips = "Final grade is based on rings cleared (10 pts) and completion time."
                 };
                 break;
@@ -345,7 +345,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "SURVEILLANCE & PURSUIT",
                     category = "URBAN TARGET TRACKING",
                     objectives = "• Hostile drone detected in the metropolitan district.\n• Intercept and shadow the target within 20 meters.\n• Maintain visual tracking without crashing into city structures.",
-                    controls = "• [LEFT STICK]  ▲/▼ Altitude Climb/Lower  |  ◄/► Yaw Rotate\n• [RIGHT STICK] ▲/▼ Pitch Forward/Back  |  ◄/► Roll Strafe\n• Click Left Stick (L3): Recenter Headset View\n• Left 'X' / Grip: Toggle FPV / 3rd-Person Chase View\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• [LEFT STICK]  ▲/▼ Altitude Climb/Lower  |  ◄/► Yaw Rotate\n• [RIGHT STICK] ▲/▼ Pitch Forward/Back  |  ◄/► Roll Strafe\n• Click Left Stick (L3): Recenter Headset View\n• Left 'X' / Grip: Toggle FPV / 3rd-Person Chase View\n• Left 'Y': Toggle FPV Flight HUD / Instrument Panel\n• Controller 'B' Button: Return to Main Menu",
                     gradingTips = "Stay within 20m of the target. Proximity tracking earns maximum grade."
                 };
                 break;
@@ -357,7 +357,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "AUTONOMOUS FLIGHT PLANNER",
                     category = "WAYPOINT ROUTE DESIGN",
                     objectives = "• Examine the 3D holographic tabletop map of the sector.\n• Point laser and press Trigger to plot consecutive waypoints.\n• Connect launch pad through all survey zones to the target.\n• Press Execute to launch automated UAV flight plan.",
-                    controls = "• Laser + Trigger: Place flight waypoints on tabletop map\n• Menu / Primary Button ('A'): Execute flight plan\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• Laser + Trigger: Place flight waypoints on tabletop map\n• Menu / Primary Button ('A'): Execute flight plan\n• Controller 'B' Button: Return to Main Menu",
                     gradingTips = "Ensure the flight path passes through all target survey zones."
                 };
                 break;
@@ -369,7 +369,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "DRONE THEORY & REGULATIONS",
                     category = "PILOT CERTIFICATION EXAM",
                     objectives = "• Official pilot theory examination covering airspace rules.\n• Answer 5 multiple-choice questions on drone safety and physics.\n• Achieve 80% or higher to earn your certified pilot badge.",
-                    controls = "• Right Controller Laser: Point at answer options (A, B, C, or D)\n• Trigger: Select and lock in answer\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• Right Controller Laser: Point at answer options (A, B, C, or D)\n• Trigger: Select and lock in answer\n• Controller 'B' Button: Return to Main Menu",
                     gradingTips = "Score at least 4 out of 5 correct answers to pass certification."
                 };
                 break;
@@ -381,7 +381,7 @@ public class VRMissionBriefing : MonoBehaviour
                     missionTitle = "SWARM FLEET COMMAND",
                     category = "MULTI-UAV OPERATIONS & FAIL-SAFE",
                     objectives = "• Command a 3-drone search and rescue swarm fleet.\n• Assign each drone to a unique surveillance sector (A, B, or C).\n• Launch swarm and monitor fleet telemetry.\n• Stand by for emergency fail-safe protocol if an alarm sounds!",
-                    controls = "• Laser Pointer: Select Drone and Sector on the interactive console\n• Launch Button: Dispatches the swarm once all sectors are assigned\n• Emergency Button: Activates fail-safe return for malfunctioning drone\n• Controller 'B' Button / Esc: Return to Main Menu",
+                    controls = "• Laser Pointer: Select Drone and Sector on the interactive console\n• Launch Button: Dispatches the swarm once all sectors are assigned\n• Emergency Button: Activates fail-safe return for malfunctioning drone\n• Controller 'B' Button: Return to Main Menu",
                     gradingTips = "Successfully deploy the swarm and react rapidly to in-flight emergency."
                 };
                 break;
@@ -501,8 +501,8 @@ public class VRMissionBriefing : MonoBehaviour
         ctrlText.supportRichText = true;
         ctrlText.raycastTarget = false;
         RectTransform ctrlRt = ctrlBlock.GetComponent<RectTransform>();
-        ctrlRt.anchoredPosition = new Vector2(0f, 15f);
-        ctrlRt.sizeDelta = new Vector2(800f, 135f);
+        ctrlRt.anchoredPosition = new Vector2(0f, 10f);
+        ctrlRt.sizeDelta = new Vector2(800f, 150f);
 
         // 6. Section 3: Grading / Tips
         GameObject tipBlock = new GameObject("TipsBlock");
@@ -576,7 +576,7 @@ public class VRMissionBriefing : MonoBehaviour
             _promptText.color = new Color(1f, 0.85f, 0.2f, pulse);
         }
 
-        // Check user input: VR Controllers, Gamepad, Keyboard, Mouse
+        // Check user input: VR Controllers
         if (CheckUserInputReady())
         {
             ConfirmReadyAndLaunch();
@@ -584,12 +584,12 @@ public class VRMissionBriefing : MonoBehaviour
     }
 
     /// <summary>
-    /// Checks all input modalities (VR controllers, gamepad buttons, keyboard, mouse) for mission launch confirmation.
+    /// Checks VR controller input (triggers, grip, or button 'A') for mission launch confirmation.
     /// </summary>
-    /// <returns><c>true</c> if any confirmed input event is detected this frame; otherwise <c>false</c>.</returns>
+    /// <returns><c>true</c> if any confirmed VR input event is detected this frame; otherwise <c>false</c>.</returns>
     private bool CheckUserInputReady()
     {
-        // 1. VR Controllers (Right & Left)
+        // VR Controllers (Right & Left)
         if (Time.unscaledTime >= _nextDeviceCheckTime)
         {
             _nextDeviceCheckTime = Time.unscaledTime + 0.15f;
@@ -609,28 +609,6 @@ public class VRMissionBriefing : MonoBehaviour
                 return true;
             if (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primaryButton, out bool primaryBtn) && primaryBtn)
                 return true;
-        }
-
-        // 2. Gamepad
-        var gp = Gamepad.current;
-        if (gp != null)
-        {
-            if (gp.buttonSouth.wasPressedThisFrame || gp.rightTrigger.wasPressedThisFrame || gp.leftTrigger.wasPressedThisFrame)
-                return true;
-        }
-
-        // 3. Keyboard & Mouse (for Play Mode & PC testing)
-        var kb = Keyboard.current;
-        if (kb != null)
-        {
-            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                return true;
-        }
-
-        var mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-        {
-            return true;
         }
 
         return false;

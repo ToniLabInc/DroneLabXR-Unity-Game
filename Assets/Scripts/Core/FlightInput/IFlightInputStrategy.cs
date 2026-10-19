@@ -23,8 +23,8 @@ public struct FlightInputData
 }
 
 /// <summary>
-/// Strategy Pattern interface for interchangeable flight input sources (VR Touch, Gamepad, Keyboard).
-/// Decouples physical input hardware from the drone physics engine.
+/// Strategy Pattern interface for VR flight input sources (VR Touch controllers).
+/// Decouples physical VR controller hardware from the drone physics engine.
 /// </summary>
 public interface IFlightInputStrategy
 {

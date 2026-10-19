@@ -211,16 +211,8 @@ public class FollowMissionManager : MissionBase
 
     protected override void Update()
     {
-        // 1. Process base exit inputs (B button / Esc / Gamepad East)
+        // 1. Process base exit inputs (VR Right Controller B button)
         base.Update();
-
-        // 2. Editor shortcut: 'R' key manual restart
-        var kb = Keyboard.current;
-        if (kb != null && kb.rKey.wasPressedThisFrame)
-        {
-            TriggerFail("Manual Restart");
-            return;
-        }
 
         if (State != MissionState.Active) return;
 

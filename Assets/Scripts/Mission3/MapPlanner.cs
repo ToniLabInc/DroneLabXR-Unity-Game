@@ -84,11 +84,33 @@ public class MapPlanner : MonoBehaviour
         }
 
         // Automatically draw the start and finish markers on the map when the game loads!
-        if (realDrone != null && startMarkerPrefab != null)
-            liveDroneMarker = SpawnMiniMarker(realDrone.position, startMarkerPrefab, "DRONE");
+        if (realDrone != null)
+        {
+            GameObject sPrefab = startMarkerPrefab != null ? startMarkerPrefab : miniWaypointPrefab;
+            if (sPrefab != null)
+            {
+                liveDroneMarker = SpawnMiniMarker(realDrone.position, sPrefab, "START");
+                if (startMarkerPrefab == null)
+                {
+                    Renderer rend = liveDroneMarker.GetComponentInChildren<Renderer>();
+                    if (rend != null) rend.material.color = Color.green;
+                }
+            }
+        }
 
-        if (realFinalZone != null && finishMarkerPrefab != null)
-            SpawnMiniMarker(realFinalZone.position, finishMarkerPrefab, "FINISH");
+        if (realFinalZone != null)
+        {
+            GameObject fPrefab = finishMarkerPrefab != null ? finishMarkerPrefab : miniWaypointPrefab;
+            if (fPrefab != null)
+            {
+                GameObject finishObj = SpawnMiniMarker(realFinalZone.position, fPrefab, "END LINE");
+                if (finishMarkerPrefab == null)
+                {
+                    Renderer rend = finishObj.GetComponentInChildren<Renderer>();
+                    if (rend != null) rend.material.color = Color.red;
+                }
+            }
+        }
     }
 
     private void Update()
@@ -106,8 +128,11 @@ public class MapPlanner : MonoBehaviour
                 offsetFromMiniCenter.x = Mathf.Round(offsetFromMiniCenter.x / gridSize) * gridSize;
                 offsetFromMiniCenter.z = Mathf.Round(offsetFromMiniCenter.z / gridSize) * gridSize;
                 
-                Vector3 cleanMiniPosition = miniMapCenter.position + offsetFromMiniCenter;
-                cleanMiniPosition.y += (flightAltitude / scaleMultiplier);
+                Vector3 cleanMiniPosition = new Vector3(
+                    miniMapCenter.position.x + offsetFromMiniCenter.x,
+                    hit.point.y + (flightAltitude / scaleMultiplier),
+                    miniMapCenter.position.z + offsetFromMiniCenter.z
+                );
 
                 // Smoothly move the ghost marker to prevent grid-edge jitter
                 currentGhostMarker.transform.position = Vector3.Lerp(currentGhostMarker.transform.position, cleanMiniPosition, Time.deltaTime * 15f);
@@ -127,30 +152,19 @@ public class MapPlanner : MonoBehaviour
         if (liveDroneMarker != null && realDrone != null)
         {
             Vector3 offsetFromRealCenter = realDrone.position - realWorldCenter.position;
-            Vector3 offsetForMiniMap = offsetFromRealCenter / scaleMultiplier;
-            Vector3 miniPos = miniMapCenter.position + offsetForMiniMap;
-            miniPos.y += 0.01f;
+            Vector3 miniPos = new Vector3(
+                miniMapCenter.position.x + (offsetFromRealCenter.x / scaleMultiplier),
+                miniMapCenter.position.y + 0.02f + (flightAltitude / scaleMultiplier),
+                miniMapCenter.position.z + (offsetFromRealCenter.z / scaleMultiplier)
+            );
             liveDroneMarker.transform.position = miniPos;
             
             // Match the real drone's Y-axis rotation
             liveDroneMarker.transform.rotation = Quaternion.Euler(0, realDrone.eulerAngles.y, 0);
         }
 
-        // Exit check (Keyboard B/Escape, Gamepad B, VR Right Controller B)
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        var gp = UnityEngine.InputSystem.Gamepad.current;
-
+        // Exit check (VR Right Controller Secondary Button 'B')
         bool exitRequested = false;
-
-        if (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
-        {
-            exitRequested = true;
-        }
-
-        if (gp != null && gp.buttonEast.wasPressedThisFrame)
-        {
-            exitRequested = true;
-        }
 
         // VR Right Controller Secondary Button ('B')
         CheckVRBButton(ref exitRequested);
@@ -253,7 +267,7 @@ public class MapPlanner : MonoBehaviour
 
     private void CreateWaypoint(Vector3 miniHitPosition)
     {
-        // 1. Math to get the position
+        // 1. Math to get the position relative to mini-map center
         Vector3 offsetFromMiniCenter = miniHitPosition - miniMapCenter.position;
 
         // SNAP TO GRID (Optional, keeps it clean)
@@ -262,17 +276,22 @@ public class MapPlanner : MonoBehaviour
         offsetFromMiniCenter.z = Mathf.Round(offsetFromMiniCenter.z / gridSize) * gridSize;
 
         // 2. THE ALTITUDE FIX FOR THE MINI MAP
-        Vector3 cleanMiniPosition = miniMapCenter.position + offsetFromMiniCenter;
-        // Float the mini waypoint slightly above the table based on the scale
-        cleanMiniPosition.y += (flightAltitude / scaleMultiplier);
+        Vector3 cleanMiniPosition = new Vector3(
+            miniMapCenter.position.x + offsetFromMiniCenter.x,
+            miniHitPosition.y + (flightAltitude / scaleMultiplier),
+            miniMapCenter.position.z + offsetFromMiniCenter.z
+        );
         GameObject miniWaypoint = Instantiate(miniWaypointPrefab, cleanMiniPosition, Quaternion.identity);
         activeMiniWaypoints.Add(miniWaypoint);
 
         // 3. THE ALTITUDE FIX FOR THE REAL WORLD
-        Vector3 offsetForRealWorld = offsetFromMiniCenter * scaleMultiplier;
-        Vector3 realWorldPosition = realWorldCenter.position + offsetForRealWorld;
-        // Inject the actual height in meters!
-        realWorldPosition.y += flightAltitude;
+        // City ground level is anchored by the drone's initial pad height (~ -12m)
+        float realGroundY = (realDrone != null) ? realDrone.position.y : (realWorldCenter != null ? realWorldCenter.position.y - 12f : -12f);
+        Vector3 realWorldPosition = new Vector3(
+            realWorldCenter.position.x + (offsetFromMiniCenter.x * scaleMultiplier),
+            realGroundY + flightAltitude,
+            realWorldCenter.position.z + (offsetFromMiniCenter.z * scaleMultiplier)
+        );
 
         GameObject realWaypoint = Instantiate(realWaypointPrefab, realWorldPosition, Quaternion.identity);
 
@@ -286,11 +305,12 @@ public class MapPlanner : MonoBehaviour
     private GameObject SpawnMiniMarker(Vector3 realPosition, GameObject prefab, string labelText = "")
     {
         Vector3 offsetFromRealCenter = realPosition - realWorldCenter.position;
-        Vector3 offsetForMiniMap = offsetFromRealCenter / scaleMultiplier;
-        Vector3 miniPos = miniMapCenter.position + offsetForMiniMap;
-
-        // Lift them slightly above the table so they don't clip into the wood
-        miniPos.y += 0.01f;
+        // Keep markers resting cleanly on the table plane
+        Vector3 miniPos = new Vector3(
+            miniMapCenter.position.x + (offsetFromRealCenter.x / scaleMultiplier),
+            miniMapCenter.position.y + 0.02f,
+            miniMapCenter.position.z + (offsetFromRealCenter.z / scaleMultiplier)
+        );
 
         GameObject marker = Instantiate(prefab, miniPos, Quaternion.identity);
 

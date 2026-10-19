@@ -6,8 +6,8 @@ using UnityEngine.XR;
 
 /// <summary>
 /// Controller for the main menu hub scene.
-/// Manages level selection transitions, VR screen fades, and multi-input quit/back commands
-/// across VR controllers, gamepads, and keyboard/mouse.
+/// Manages level selection transitions, VR screen fades, and VR quit/back commands
+/// using the right VR controller B button.
 /// </summary>
 public class MainMenu : MonoBehaviour
 {
@@ -129,33 +129,12 @@ public class MainMenu : MonoBehaviour
     }
 
     /// <summary>
-    /// Unity Update callback. Monitors keyboard shortcuts (1-5, Esc/B), gamepad buttons (D-Pad, B),
-    /// and VR secondary controller buttons to trigger mission launch or game exit.
+    /// Unity Update callback. Monitors VR secondary controller button ('B') to trigger game exit.
     /// </summary>
     private void Update()
     {
-        var gamepad = Gamepad.current;
-        var kb = Keyboard.current;
-
-        // Number keys 1-5 or Gamepad buttons to select missions remotely
-        if ((kb != null && kb.digit1Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.up.wasPressedThisFrame)) LoadMission1();
-        if ((kb != null && kb.digit2Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.right.wasPressedThisFrame)) LoadMission2();
-        if ((kb != null && kb.digit3Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.down.wasPressedThisFrame)) LoadMission3();
-        if ((kb != null && kb.digit4Key.wasPressedThisFrame) || (gamepad != null && gamepad.dpad.left.wasPressedThisFrame)) LoadMission4();
-        if ((kb != null && kb.digit5Key.wasPressedThisFrame) || (gamepad != null && gamepad.rightShoulder.wasPressedThisFrame)) LoadMission5();
-
-        // Exit on 'B' button (Keyboard B/Esc, Gamepad B/buttonEast, VR Right Controller B)
+        // Exit on VR Right Controller Secondary Button ('B')
         bool exitRequested = false;
-
-        if (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
-        {
-            exitRequested = true;
-        }
-
-        if (gamepad != null && (gamepad.buttonEast.wasPressedThisFrame || gamepad.bButton.wasPressedThisFrame))
-        {
-            exitRequested = true;
-        }
 
         // Check VR Right Controller Secondary Button ('B')
         CheckRightController();

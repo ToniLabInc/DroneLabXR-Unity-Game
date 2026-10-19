@@ -5,16 +5,10 @@ using UnityEngine.InputSystem;
 /// Primary flight dynamics controller for the multirotor UAV simulation.
 /// Implements realistic 6-DOF physics including tilt-compensated vertical thrust,
 /// aerodynamic linear and angular drag, smooth input filtering, OpenXR haptic motor rumble,
-/// and decoupled strategy-pattern flight input (VR Touch, Gamepad, Keyboard).
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
 {
-    [Header("Input Mode Switcher")]
-    /// <summary>If true, enables dual-stick gamepad mode instead of OpenXR VR Touch mode.</summary>
-    [Tooltip("Check this to start the game in Gamepad Mode instead of VR Mode")]
-    public bool useGamepad = false;
-
     [Header("Drone Physics")]   
     [SerializeField] private float mass = 1.0f;
     
@@ -135,17 +129,30 @@ public class DroneController : MonoBehaviour
 
     private void Start()
     {
+        string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        var afc = GetComponent<AutonomousFlightController>();
+        if (sceneName == "Mission3" || (afc != null && !afc.isSwarmMode))
+        {
+            // Mission 3 is strictly autonomous tactical waypoint navigation.
+            // Direct manual thumbstick piloting must remain completely disabled.
+            SetFlightEnabled(false);
+            enabled = false;
+            return;
+        }
+
         if (enableWindAudio && GetComponent<DroneWindAudio>() == null)
         {
             gameObject.AddComponent<DroneWindAudio>();
         }
 
-        if (enableFlightHUD && GetComponent<VRFlightHUD>() == null)
+        bool isManualPilotScene = (sceneName == "Mission1" || sceneName == "Mission2");
+
+        if (enableFlightHUD && isManualPilotScene && GetComponent<VRFlightHUD>() == null)
         {
             gameObject.AddComponent<VRFlightHUD>();
         }
 
-        if (enableComfortVignette && GetComponent<VRComfortVignette>() == null)
+        if (enableComfortVignette && isManualPilotScene && GetComponent<VRComfortVignette>() == null)
         {
             gameObject.AddComponent<VRComfortVignette>();
         }
@@ -167,84 +174,18 @@ public class DroneController : MonoBehaviour
     
     private void Update()
     {
-        CheckForInputSwitch();
         ProcessInput();
         UpdateThrottleHaptics();
     }
     
     private void FixedUpdate()
     {
+        if (!isFlightEnabled) return;
         ApplyThrust();
         ApplyTiltForces();
         ApplyRotation();
         ApplyDrag();
         UpdateVisualRotation();
-    }
-
-    private Transform xrCameraRigRoot;
-
-    private void LateUpdate()
-    {
-        // When flying via Gamepad remotely (headset sitting on a desk in the lab),
-        // smoothly position the XR camera rig behind the drone so the player has a full 3rd-person chase view!
-        if (useGamepad)
-        {
-            if (xrCameraRigRoot == null)
-            {
-                Camera mainCam = Camera.main;
-                if (mainCam != null)
-                {
-                    xrCameraRigRoot = mainCam.transform.root;
-                }
-            }
-
-            if (xrCameraRigRoot != null && xrCameraRigRoot != transform)
-            {
-                Quaternion flatRot = Quaternion.Euler(0, transform.eulerAngles.y, 0);
-                Vector3 targetPos = transform.position + (flatRot * new Vector3(0, 1.2f, -3.2f));
-                xrCameraRigRoot.position = Vector3.Lerp(xrCameraRigRoot.position, targetPos, Time.deltaTime * 6f);
-
-                Vector3 lookTarget = transform.position + (Vector3.up * 0.3f);
-                Vector3 dir = lookTarget - xrCameraRigRoot.position;
-                if (dir != Vector3.zero)
-                {
-                    xrCameraRigRoot.rotation = Quaternion.Slerp(xrCameraRigRoot.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 6f);
-                }
-            }
-        }
-    }
-
-    private void CheckForInputSwitch()
-    {
-        // Auto-switch to Gamepad immediately if any stick or button is touched
-        if (Gamepad.current != null)
-        {
-            if (Gamepad.current.leftStick.ReadValue().sqrMagnitude > 0.05f ||
-                Gamepad.current.rightStick.ReadValue().sqrMagnitude > 0.05f ||
-                Gamepad.current.buttonSouth.wasPressedThisFrame ||
-                Gamepad.current.selectButton.wasPressedThisFrame)
-            {
-                if (!useGamepad)
-                {
-                    useGamepad = true;
-                    Debug.Log("[DroneController] Gamepad input detected - Switched to Gamepad Control Mode.");
-                }
-            }
-        }
-
-        // Toggle via Keyboard 'G'
-        if (Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame)
-        {
-            useGamepad = !useGamepad;
-            Debug.Log("Switched Control Mode. Gamepad Active: " + useGamepad);
-        }
-
-        // Toggle via Gamepad 'Select' or 'Share' button
-        if (Gamepad.current != null && Gamepad.current.selectButton.wasPressedThisFrame)
-        {
-            useGamepad = !useGamepad;
-            Debug.Log("Switched Control Mode. Gamepad Active: " + useGamepad);
-        }
     }
 
     [Header("Flight Arming / Staging")]
@@ -276,14 +217,10 @@ public class DroneController : MonoBehaviour
     }
 
     private IFlightInputStrategy _vrStrategy;
-    private IFlightInputStrategy _gamepadStrategy;
-    private IFlightInputStrategy _keyboardStrategy;
 
     private void InitializeInputStrategies()
     {
         _vrStrategy = new VRTouchFlightInputStrategy(leftThumbstick, rightThumbstick);
-        _gamepadStrategy = new GamepadFlightInputStrategy();
-        _keyboardStrategy = new KeyboardFlightInputStrategy();
     }
 
     private void ProcessInput()
@@ -299,16 +236,8 @@ public class DroneController : MonoBehaviour
 
         if (_vrStrategy == null) InitializeInputStrategies();
 
-        // 1. Query appropriate strategy based on control mode
-        IFlightInputStrategy activeStrategy = useGamepad ? _gamepadStrategy : _vrStrategy;
-        FlightInputData data = activeStrategy.ReadFlightInput();
-
-        // 2. Keyboard fallback in Editor / debugging if primary stick is untouched
-        if (!data.HasInput && _keyboardStrategy.IsConnected())
-        {
-            var kbData = _keyboardStrategy.ReadFlightInput();
-            if (kbData.HasInput) data = kbData;
-        }
+        // Query VR Touch controller input strategy
+        FlightInputData data = _vrStrategy.ReadFlightInput();
 
         // 3. Apply Deadzone filtering
         throttleInput = Mathf.Abs(data.Throttle) < inputDeadzone ? 0f : data.Throttle;
@@ -392,10 +321,9 @@ public class DroneController : MonoBehaviour
     /// <summary>
     /// Delivers subtle continuous micro-rumble on the left controller proportional to throttle input.
     /// Provides physical motor feedback without interfering with collision or checkpoint haptics.
-    /// </summary>
     private void UpdateThrottleHaptics()
     {
-        if (!enableThrottleRumble || !isFlightEnabled || useGamepad) return;
+        if (!enableThrottleRumble || !isFlightEnabled) return;
 
         if (throttleInput > 0.06f)
         {

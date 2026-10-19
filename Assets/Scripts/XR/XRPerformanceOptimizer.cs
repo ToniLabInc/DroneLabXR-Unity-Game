@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 /// 3. Enables native Layer Cull Distances for small city props (culls hundreds of tiny detail props beyond 55m).
 /// 4. Optimizes URP real-time shadow distance to 32m (cuts shadow caster passes in half).
 /// 5. Enforces 90 FPS target frame rate and disables HDR for maximum Quest tile-GPU throughput.
-/// 6. Provides one-click recentering via controller stick click or keyboard shortcuts.
+/// 6. Provides one-click recentering via VR controller stick click.
 /// </para>
 /// </summary>
 public class XRPerformanceOptimizer : MonoBehaviour
@@ -262,11 +262,11 @@ public class XRPerformanceOptimizer : MonoBehaviour
     private bool _wasStickRecenterPressed = false;
 
     /// <summary>
-    /// Unity Update callback. Monitors inputs (VR left stick click, gamepad L3, keyboard 'C'/'F12') to trigger origin recentering.
+    /// Unity Update callback. Monitors VR left stick click (primary2DAxisClick) to trigger origin recentering.
     /// </summary>
     private void Update()
     {
-        // 1. VR Left Controller Thumbstick Click (L3 / primary2DAxisClick)
+        // VR Left Controller Thumbstick Click (L3 / primary2DAxisClick)
         if (Time.unscaledTime >= _nextXRCheck)
         {
             _nextXRCheck = Time.unscaledTime + 2.0f;
@@ -291,20 +291,6 @@ public class XRPerformanceOptimizer : MonoBehaviour
             {
                 _wasStickRecenterPressed = false;
             }
-        }
-
-        // 2. Gamepad Left Stick Button
-        var gp = UnityEngine.InputSystem.Gamepad.current;
-        if (gp != null && gp.leftStickButton.wasPressedThisFrame)
-        {
-            RecenterTracking();
-        }
-
-        // 3. Keyboard Shortcut ('C' or 'F12')
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        if (kb != null && (kb.cKey.wasPressedThisFrame || kb.f12Key.wasPressedThisFrame))
-        {
-            RecenterTracking();
         }
     }
 

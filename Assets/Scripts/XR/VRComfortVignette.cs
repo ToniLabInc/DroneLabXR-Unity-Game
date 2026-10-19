@@ -60,6 +60,16 @@ public class VRComfortVignette : MonoBehaviour
     /// </summary>
     private void Awake()
     {
+        string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        if (sceneName != "Mission1" && sceneName != "Mission2")
+        {
+            enabled = false;
+            GameObject existingCanvas = GameObject.Find("VR_Comfort_Vignette_Canvas");
+            if (existingCanvas != null) Destroy(existingCanvas);
+            Destroy(this);
+            return;
+        }
+
         ResolveReferences();
         CreateProceduralVignetteCanvas();
     }

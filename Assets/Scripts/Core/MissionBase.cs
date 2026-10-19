@@ -78,24 +78,11 @@ public abstract class MissionBase : MonoBehaviour, ITelemetryProvider
     }
 
     /// <summary>
-    /// Checks for universal exit/abort input across VR controllers, gamepads, and keyboard.
+    /// Checks for VR exit/abort input using the right controller secondary button ('B').
     /// </summary>
     protected void CheckExitInput()
     {
-        var kb = Keyboard.current;
-        var gp = Gamepad.current;
         bool exitRequested = false;
-
-        if (kb != null)
-        {
-            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
-                exitRequested = true;
-        }
-
-        if (gp != null && gp.buttonEast.wasPressedThisFrame)
-        {
-            exitRequested = true;
-        }
 
         // VR Right Controller Secondary Button ('B')
         _cachedVRDevices.Clear();
