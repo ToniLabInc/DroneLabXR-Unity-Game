@@ -5,17 +5,19 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Universal Persistent VR Screen Fader for Meta Quest 3S.
-/// 
-/// Persists across all scene transitions (DontDestroyOnLoad).
-/// Provides cinematic black fade-ins and fade-outs across all missions.
-/// Hides initial scene loading hitches, shader warming, and asset decompression
-/// behind a clean black veil, eliminating simulator sickness.
+/// Universal persistent VR screen fader designed for Meta Quest 3S and XR headsets.
+/// Persists across all scene transitions (<see cref="Object.DontDestroyOnLoad"/>).
+/// Provides smooth cinematic black fade-ins and fade-outs across all missions, hiding
+/// initial scene loading hitches, shader compilation, and asset decompression behind
+/// a clean veil to prevent VR simulator sickness.
 /// </summary>
 public class VRScreenFader : MonoBehaviour
 {
     private static VRScreenFader _instance;
 
+    /// <summary>
+    /// Gets the global persistent singleton instance of the screen fader, creating one if not present.
+    /// </summary>
     public static VRScreenFader Instance
     {
         get
@@ -29,16 +31,28 @@ public class VRScreenFader : MonoBehaviour
     }
 
     [Header("Fade Settings")]
+    /// <summary>
+    /// Delay before fading in (in seconds) after scene load. Hides initial level-load hitching.
+    /// </summary>
     [Tooltip("Delay before fading in (in seconds). Hides initial level-load hitching.")]
     public float stabilizeDelay = 0.4f;
 
+    /// <summary>
+    /// Default duration of the fade-in transition (in seconds).
+    /// </summary>
     [Tooltip("Duration of the fade-in transition (in seconds).")]
     public float defaultFadeInDuration = 0.8f;
 
+    /// <summary>
+    /// Default duration of the fade-out transition (in seconds).
+    /// </summary>
     [Tooltip("Duration of the fade-out transition (in seconds).")]
     public float defaultFadeOutDuration = 0.4f;
 
     [Header("Appearance")]
+    /// <summary>
+    /// Color of the screen veil during fades. Defaults to opaque black.
+    /// </summary>
     public Color fadeColor = Color.black;
 
     private GameObject _fadeCanvasObj;
@@ -48,14 +62,23 @@ public class VRScreenFader : MonoBehaviour
     private Coroutine _activeFadeRoutine;
     private float _currentAlpha = 1.0f;
 
+    /// <summary>
+    /// Current normalized opacity of the fade overlay (0.0 = completely transparent, 1.0 = completely opaque).
+    /// </summary>
     public float CurrentAlpha => _currentAlpha;
 
+    /// <summary>
+    /// Automatically instantiates the persistent fader before any scene loads at runtime.
+    /// </summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Bootstrap()
     {
         CreatePersistentInstance();
     }
 
+    /// <summary>
+    /// Creates the persistent GameObject holding the <see cref="VRScreenFader"/> component if not already instantiated.
+    /// </summary>
     private static void CreatePersistentInstance()
     {
         if (_instance != null) return;
@@ -65,6 +88,9 @@ public class VRScreenFader : MonoBehaviour
         _instance = root.AddComponent<VRScreenFader>();
     }
 
+    /// <summary>
+    /// Unity Awake callback. Enforces singleton pattern, persists across scenes, and hooks scene loaded events.
+    /// </summary>
     private void Awake()
     {
         if (_instance != null && _instance != this)
@@ -81,16 +107,27 @@ public class VRScreenFader : MonoBehaviour
         SetAlpha(1.0f);
     }
 
+    /// <summary>
+    /// Unity Start callback. Triggers the initial fade-in upon application startup.
+    /// </summary>
     private void Start()
     {
         StartFade(0.0f, defaultFadeInDuration, stabilizeDelay);
     }
 
+    /// <summary>
+    /// Unity OnDestroy callback. Unregisters scene loaded event handler.
+    /// </summary>
     private void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
     }
 
+    /// <summary>
+    /// Invoked whenever a new Unity scene finishes loading. Re-acquires active camera and starts fade-in.
+    /// </summary>
+    /// <param name="scene">The loaded scene.</param>
+    /// <param name="mode">The load scene mode (Single or Additive).</param>
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         _targetCamera = null;
@@ -99,6 +136,9 @@ public class VRScreenFader : MonoBehaviour
         StartFade(0.0f, defaultFadeInDuration, stabilizeDelay);
     }
 
+    /// <summary>
+    /// Ensures that the world-space fade canvas is created and pinned in front of the active VR camera.
+    /// </summary>
     private void EnsureCanvasAndCamera()
     {
         if (_targetCamera == null)
@@ -144,6 +184,9 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Unity LateUpdate callback. Ensures the overlay canvas remains parented to the current active camera.
+    /// </summary>
     private void LateUpdate()
     {
         // Keep canvas pinned in front of current camera
@@ -162,6 +205,10 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Immediately sets the alpha transparency of the fade overlay.
+    /// </summary>
+    /// <param name="alpha">Target alpha between 0.0 (transparent) and 1.0 (black).</param>
     public void SetAlpha(float alpha)
     {
         _currentAlpha = Mathf.Clamp01(alpha);
@@ -176,6 +223,13 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Starts an animated alpha transition to the specified target opacity.
+    /// </summary>
+    /// <param name="targetAlpha">Target alpha value (0.0 to 1.0).</param>
+    /// <param name="duration">Duration of transition in seconds.</param>
+    /// <param name="delay">Optional delay before the transition begins, in unscaled seconds.</param>
+    /// <param name="onComplete">Optional callback invoked upon completion of the fade.</param>
     public void StartFade(float targetAlpha, float duration, float delay = 0f, Action onComplete = null)
     {
         EnsureCanvasAndCamera();
@@ -186,6 +240,14 @@ public class VRScreenFader : MonoBehaviour
         _activeFadeRoutine = StartCoroutine(FadeRoutine(targetAlpha, duration, delay, onComplete));
     }
 
+    /// <summary>
+    /// Coroutine performing smooth step interpolation of the canvas overlay alpha.
+    /// </summary>
+    /// <param name="targetAlpha">Target opacity.</param>
+    /// <param name="duration">Duration in seconds.</param>
+    /// <param name="delay">Pre-fade delay in seconds.</param>
+    /// <param name="onComplete">Callback invoked when fade reaches target alpha.</param>
+    /// <returns>IEnumerator for coroutine sequencing.</returns>
     private IEnumerator FadeRoutine(float targetAlpha, float duration, float delay, Action onComplete)
     {
         if (delay > 0f)
@@ -226,6 +288,11 @@ public class VRScreenFader : MonoBehaviour
     //  Public Static Helper API
     // ─────────────────────────────────────────────
 
+    /// <summary>
+    /// Static helper to trigger a screen fade-in from black to clear.
+    /// </summary>
+    /// <param name="duration">Fade duration in seconds.</param>
+    /// <param name="delay">Initial delay in seconds.</param>
     public static void FadeIn(float duration = 0.8f, float delay = 0.3f)
     {
         if (Instance != null)
@@ -234,6 +301,11 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Static helper to trigger a screen fade-out to opaque black.
+    /// </summary>
+    /// <param name="duration">Fade duration in seconds.</param>
+    /// <param name="onComplete">Optional action invoked when fade-out finishes.</param>
     public static void FadeOut(float duration = 0.4f, Action onComplete = null)
     {
         if (Instance != null)
@@ -246,6 +318,11 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Fades out the screen to black and loads the target scene by name upon completion.
+    /// </summary>
+    /// <param name="sceneName">Name of the Unity scene to load.</param>
+    /// <param name="duration">Fade-out duration in seconds.</param>
     public static void FadeOutAndLoadScene(string sceneName, float duration = 0.4f)
     {
         if (Instance != null)
@@ -261,6 +338,11 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Fades out the screen to black and loads the target scene by build index upon completion.
+    /// </summary>
+    /// <param name="sceneBuildIndex">Build index of the Unity scene to load.</param>
+    /// <param name="duration">Fade-out duration in seconds.</param>
     public static void FadeOutAndLoadScene(int sceneBuildIndex, float duration = 0.4f)
     {
         if (Instance != null)
@@ -276,6 +358,10 @@ public class VRScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Fades out the screen to black and cleanly quits the application or exits Play Mode.
+    /// </summary>
+    /// <param name="duration">Fade-out duration in seconds.</param>
     public static void FadeOutAndQuit(float duration = 0.4f)
     {
         if (Instance != null)

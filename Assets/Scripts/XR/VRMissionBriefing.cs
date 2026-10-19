@@ -23,53 +23,100 @@ using UnityEngine.XR;
 /// </summary>
 public class VRMissionBriefing : MonoBehaviour
 {
+    /// <summary>
+    /// Target mission identifier used to look up pre-configured mission objectives and control guides.
+    /// </summary>
     public enum MissionId
     {
+        /// <summary>Infers mission ID automatically from the active Unity scene name.</summary>
         AutoDetect,
+        /// <summary>Mission 1: Basic flight and ring checkpoint course.</summary>
         Mission1,
+        /// <summary>Mission 2: Urban target pursuit and surveillance.</summary>
         Mission2,
+        /// <summary>Mission 3: Holographic tabletop waypoint route planner.</summary>
         Mission3,
+        /// <summary>Mission 4: Pilot theory certification examination.</summary>
         Mission4,
+        /// <summary>Mission 5: Multi-UAV swarm command and emergency fail-safe.</summary>
         Mission5,
+        /// <summary>Custom operator-defined briefing content.</summary>
         Custom
     }
 
+    /// <summary>
+    /// Serializable data model defining text content for a holographic mission briefing card.
+    /// </summary>
     [System.Serializable]
     public class BriefingContent
     {
+        /// <summary>Short badge code (e.g. "MISSION 01").</summary>
         public string missionBadge = "MISSION 01";
+        /// <summary>Primary title text of the mission.</summary>
         public string missionTitle = "FLIGHT FOUNDATIONS";
+        /// <summary>Subtitle category or classification.</summary>
         public string category = "BASIC FLIGHT & RING COURSE";
+        /// <summary>Bulleted list of mission operational objectives.</summary>
         [TextArea(3, 5)]
         public string objectives = "• Take off and stabilize your drone in the hover zone.\n• Fly sequentially through all 4 green checkpoint rings.\n• Maintain steady control and finish under 60 seconds.";
+        /// <summary>Bulleted list of flight controller stick inputs and shortcut buttons.</summary>
         [TextArea(3, 5)]
         public string controls = "• Left Stick: Throttle (Up/Down) & Yaw (Turn Left/Right)\n• Right Stick: Pitch (Forward/Back) & Roll (Bank Left/Right)\n• 'B' Button / Esc: Return to Main Menu";
+        /// <summary>Advice regarding scoring criteria and performance evaluation.</summary>
         [TextArea(2, 3)]
         public string gradingTips = "Evaluation is based on clean checkpoint navigation and completion time.";
     }
 
+    /// <summary>
+    /// Active mission briefing mode or target. Defaults to AutoDetect.
+    /// </summary>
     [Header("Mission Configuration")]
     public MissionId mission = MissionId.AutoDetect;
+
+    /// <summary>
+    /// Custom briefing content used when <see cref="mission"/> is set to <see cref="MissionId.Custom"/>.
+    /// </summary>
     public BriefingContent customContent;
 
+    /// <summary>
+    /// Comfortable reading distance in meters directly in front of the VR camera.
+    /// </summary>
     [Header("Behavior Settings")]
     [Tooltip("Comfortable reading distance in meters directly in front of the VR camera.")]
     public float spawnDistance = 1.35f;
+
+    /// <summary>
+    /// Panel fade-out speed in seconds after ready is pressed.
+    /// </summary>
     [Tooltip("Panel fade-out speed in seconds after ready is pressed.")]
     public float fadeOutDuration = 0.35f;
 
+    /// <summary>
+    /// Event invoked when the user confirms readiness to begin the mission.
+    /// </summary>
     public event Action OnMissionReady;
 
+    /// <summary>Instantiated WorldSpace root GameObject for the holographic card.</summary>
     private GameObject _panelRoot;
+    /// <summary>CanvasGroup managing card alpha fading.</summary>
     private CanvasGroup _canvasGroup;
+    /// <summary>Pulsing text prompting the user to press ready.</summary>
     private Text _promptText;
+    /// <summary>Flag indicating whether the player confirmed readiness.</summary>
     private bool _isReady = false;
+    /// <summary>Resolved text content displayed on the card.</summary>
     private BriefingContent _activeContent;
+    /// <summary>Cached reference to the true VR eye camera.</summary>
     private Camera _vrCamera;
 
+    /// <summary>Preallocated input device list for VR controller polling.</summary>
     private readonly List<UnityEngine.XR.InputDevice> _cachedVRDevices = new List<UnityEngine.XR.InputDevice>();
+    /// <summary>Timestamp throttling XR input device characteristic queries.</summary>
     private float _nextDeviceCheckTime = 0f;
 
+    /// <summary>
+    /// Subscribes to scene load events to auto-spawn the briefing card in mission scenes.
+    /// </summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoInitForActiveScene()
     {
@@ -82,6 +129,10 @@ public class VRMissionBriefing : MonoBehaviour
         };
     }
 
+    /// <summary>
+    /// Instantiates a briefing manager if the loaded scene is a mission and no briefing exists yet.
+    /// </summary>
+    /// <param name="sceneName">Name of the loaded Unity scene.</param>
     private static void TrySpawnBriefingForScene(string sceneName)
     {
         if (!sceneName.StartsWith("Mission", StringComparison.OrdinalIgnoreCase)) return;
@@ -94,12 +145,19 @@ public class VRMissionBriefing : MonoBehaviour
         briefing.mission = MissionId.AutoDetect;
     }
 
+    /// <summary>
+    /// Resolves briefing text content and pauses drone flight and simulation.
+    /// </summary>
     private void Awake()
     {
         ResolveMissionContent();
         DisarmSimulation();
     }
 
+    /// <summary>
+    /// Waits for OpenXR tracking frame and constructs and anchors the holographic card.
+    /// </summary>
+    /// <returns>IEnumerator for 1-frame tracking delay.</returns>
     private IEnumerator Start()
     {
         // Wait 1 frame for OpenXR tracking & XR Rig transforms to settle
@@ -110,6 +168,10 @@ public class VRMissionBriefing : MonoBehaviour
         AnchorCardInFrontOfUser();
     }
 
+    /// <summary>
+    /// Smoothly re-centers the holographic briefing panel only if the player turns away more than 60 degrees
+    /// or walks outside the comfortable reading distance envelope (0.6m - 2.2m).
+    /// </summary>
     private void LateUpdate()
     {
         if (_isReady || _panelRoot == null) return;
@@ -148,6 +210,7 @@ public class VRMissionBriefing : MonoBehaviour
     /// Robustly locates the true VR headset camera, filtering out stream cameras,
     /// minimap cameras, dash cameras, and deactivated desktop cameras.
     /// </summary>
+    /// <returns>The primary active VR eye <see cref="Camera"/>.</returns>
     public static Camera FindVRCamera()
     {
         // 1. First Priority: Camera with active TrackedPoseDriver (OpenXR VR Headset)
@@ -197,6 +260,11 @@ public class VRMissionBriefing : MonoBehaviour
         return Camera.main;
     }
 
+    /// <summary>
+    /// Filters out non-player cameras (e.g. video streaming WHIP, mini-maps, FPV cameras, or depth cameras).
+    /// </summary>
+    /// <param name="c">Camera component to test.</param>
+    /// <returns>True if the camera represents the player's true VR eye viewport.</returns>
     private static bool IsLegitimateVRCamera(Camera c)
     {
         if (c == null) return false;
@@ -239,6 +307,9 @@ public class VRMissionBriefing : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Populates text badges, objectives, flight controls, and scoring tips tailored to the active mission level.
+    /// </summary>
     private void ResolveMissionContent()
     {
         MissionId detectedId = mission;
@@ -321,15 +392,21 @@ public class VRMissionBriefing : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Disables drone flight physics and halts enemy drone movement until the player confirms ready.
+    /// </summary>
     private void DisarmSimulation()
     {
-        DroneController playerDrone = FindFirstObjectByType<DroneController>();
-        if (playerDrone != null) playerDrone.SetFlightEnabled(false);
+        if (ServiceLocator.TryGet<DroneController>(out var playerDrone)) playerDrone.SetFlightEnabled(false);
 
         EnemyDroneWaypoint enemy = FindFirstObjectByType<EnemyDroneWaypoint>();
         if (enemy != null) enemy.SetPaused(true);
     }
 
+    /// <summary>
+    /// Constructs the world-space holographic UI panel and positions it in front of the player's VR camera.
+    /// Sets up frosted glass background, outlines, title badge, objective descriptions, controls manual, scoring tips, and ready prompt.
+    /// </summary>
     private void CreateHolographicCard()
     {
         _panelRoot = new GameObject("VR_MissionBriefingCard");
@@ -485,6 +562,9 @@ public class VRMissionBriefing : MonoBehaviour
         btnLabelRt.sizeDelta = Vector2.zero;
     }
 
+    /// <summary>
+    /// Unity Update callback. Drives prompt glow pulse and polls for ready confirmation inputs.
+    /// </summary>
     private void Update()
     {
         if (_isReady) return;
@@ -503,6 +583,10 @@ public class VRMissionBriefing : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Checks all input modalities (VR controllers, gamepad buttons, keyboard, mouse) for mission launch confirmation.
+    /// </summary>
+    /// <returns><c>true</c> if any confirmed input event is detected this frame; otherwise <c>false</c>.</returns>
     private bool CheckUserInputReady()
     {
         // 1. VR Controllers (Right & Left)
@@ -552,6 +636,10 @@ public class VRMissionBriefing : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// Confirms that the player is ready, enables drone flight systems, unpauses targets/timers,
+    /// fires the <see cref="OnMissionReady"/> event, and begins panel fade-out.
+    /// </summary>
     public void ConfirmReadyAndLaunch()
     {
         if (_isReady) return;
@@ -566,8 +654,7 @@ public class VRMissionBriefing : MonoBehaviour
         VRHapticFeedback.Success();
 
         // 1. Arm player drone flight controls
-        DroneController playerDrone = FindFirstObjectByType<DroneController>();
-        if (playerDrone != null)
+        if (ServiceLocator.TryGet<DroneController>(out var playerDrone))
         {
             playerDrone.SetFlightEnabled(true);
         }
@@ -586,8 +673,7 @@ public class VRMissionBriefing : MonoBehaviour
         }
 
         // 4. Start Mission 2 if FollowMissionManager present
-        FollowMissionManager mission2Mgr = FindFirstObjectByType<FollowMissionManager>();
-        if (mission2Mgr != null)
+        if (ServiceLocator.TryGet<FollowMissionManager>(out var mission2Mgr))
         {
             mission2Mgr.StartMission();
         }
@@ -597,6 +683,10 @@ public class VRMissionBriefing : MonoBehaviour
         StartCoroutine(FadeOutRoutine());
     }
 
+    /// <summary>
+    /// Coroutine that smoothly fades the briefing panel canvas out to transparent and destroys the briefing object.
+    /// </summary>
+    /// <returns>Enumerator for coroutine execution.</returns>
     private IEnumerator FadeOutRoutine()
     {
         yield return new WaitForSecondsRealtime(0.25f);
@@ -620,10 +710,13 @@ public class VRMissionBriefing : MonoBehaviour
         Destroy(gameObject);
     }
 
+    /// <summary>
+    /// Unity OnDestroy callback. Safety cleanup that re-arms player flight controls and enemy waypoints
+    /// in case the briefing object was destroyed prematurely.
+    /// </summary>
     private void OnDestroy()
     {
-        DroneController playerDrone = FindFirstObjectByType<DroneController>();
-        if (playerDrone != null) playerDrone.SetFlightEnabled(true);
+        if (ServiceLocator.TryGet<DroneController>(out var playerDrone)) playerDrone.SetFlightEnabled(true);
 
         EnemyDroneWaypoint enemy = FindFirstObjectByType<EnemyDroneWaypoint>();
         if (enemy != null) enemy.SetPaused(false);

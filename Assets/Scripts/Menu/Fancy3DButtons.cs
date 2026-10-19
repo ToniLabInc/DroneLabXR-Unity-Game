@@ -1,39 +1,68 @@
 using UnityEngine;
 
+/// <summary>
+/// Provides animated 3D scale feedback and VR controller haptics for physical 3D mesh buttons
+/// triggered via XR Simple Interactables or pointer events in world space.
+/// </summary>
 public class Fancy3DButtons : MonoBehaviour
 {
     private Vector3 originalScale;
     private Vector3 targetScale;
     
     [Header("Animation Settings")]
-    public float hoverMultiplier = 1.15f; // Grows by 15%
-    public float clickMultiplier = 0.9f;  // Squishes to 90%
+    /// <summary>
+    /// Scale multiplier applied when an XR interactor hovers over the 3D button (defaults to 1.15).
+    /// </summary>
+    public float hoverMultiplier = 1.15f;
+
+    /// <summary>
+    /// Scale multiplier applied when the button is clicked or pressed down (defaults to 0.90).
+    /// </summary>
+    public float clickMultiplier = 0.9f;
+
+    /// <summary>
+    /// Interpolation rate for smooth scale animation transitions.
+    /// </summary>
     public float animationSpeed = 15f;
 
-    void Start()
+    /// <summary>
+    /// Unity Start callback. Caches the initial 3D object scale.
+    /// </summary>
+    private void Start()
     {
         originalScale = transform.localScale;
         targetScale = originalScale;
     }
 
-    void Update()
+    /// <summary>
+    /// Unity Update callback. Smoothly interpolates transform scale toward the target scale.
+    /// </summary>
+    private void Update()
     {
         // Smoothly transitions the size every frame
         transform.localScale = Vector3.Lerp(transform.localScale, targetScale, Time.deltaTime * animationSpeed);
     }
 
-    // We will trigger these from the XR Simple Interactable
+    /// <summary>
+    /// Invoked when an XR interactor hovers over this 3D button. Expands object scale and pulses haptics.
+    /// </summary>
     public void HoverEnter()
     {
         targetScale = originalScale * hoverMultiplier;
         VRHapticFeedback.TriggerBoth(0.12f, 0.04f);
     }
 
+    /// <summary>
+    /// Invoked when an XR interactor exits hovering over this 3D button. Restores standard scale.
+    /// </summary>
     public void HoverExit()
     {
         targetScale = originalScale;
     }
 
+    /// <summary>
+    /// Invoked when this 3D button is pressed or activated. Squishes object scale and triggers click haptics.
+    /// </summary>
     public void ClickDown()
     {
         targetScale = originalScale * clickMultiplier;

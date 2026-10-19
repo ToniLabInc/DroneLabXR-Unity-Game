@@ -1,42 +1,73 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// XR Performance & City Rendering Optimizer for Meta Quest 3S.
-/// 
-/// Solves city-wide frame hitching and rendering overhead:
+/// XR Performance and rendering optimization manager tailored for Meta Quest 3S and mobile standalone VR headsets.
+/// <para>
+/// Mitigates city-wide frame hitching and tile-GPU rendering bottlenecks:
 /// 1. Clamps camera far clipping plane to 200m (cuts out distant city blocks beyond view range).
 /// 2. Configures atmospheric linear sky fog (60m - 195m) to smoothly dissolve geometry before clipping.
 /// 3. Enables native Layer Cull Distances for small city props (culls hundreds of tiny detail props beyond 55m).
 /// 4. Optimizes URP real-time shadow distance to 32m (cuts shadow caster passes in half).
 /// 5. Enforces 90 FPS target frame rate and disables HDR for maximum Quest tile-GPU throughput.
+/// 6. Provides one-click recentering via controller stick click or keyboard shortcuts.
+/// </para>
 /// </summary>
 public class XRPerformanceOptimizer : MonoBehaviour
 {
     private static XRPerformanceOptimizer _instance;
 
     [Header("Frame Rate & Latency Settings")]
+    /// <summary>
+    /// Target application frame rate for the VR headset display (defaults to 90 Hz).
+    /// </summary>
     [Tooltip("Target Application frame rate for Meta Quest 3S.")]
     public int targetApplicationFrameRate = 90;
 
     [Header("Rendering Optimization")]
+    /// <summary>
+    /// Maximum camera far clipping plane in meters. Prevents rendering geometry outside useful view range.
+    /// </summary>
     [Tooltip("Maximum camera far clipping plane in meters.")]
     public float maxFarClipPlane = 200f;
 
+    /// <summary>
+    /// Optimal real-time shadow distance in meters for mobile VR tile memory efficiency.
+    /// </summary>
     [Tooltip("Optimal real-time shadow distance in meters.")]
     public float optimalShadowDistance = 32f;
 
+    /// <summary>
+    /// Distance at which small city detail props (benches, trash cans, signs, lights) are culled on the GPU.
+    /// </summary>
     [Tooltip("Distance at which small city detail props (benches, trash cans, signs, lights) are culled.")]
     public float propCullDistance = 55f;
 
     [Header("Fog Configuration")]
+    /// <summary>
+    /// Whether atmospheric linear sky fog should be automatically configured to blend with the far clipping plane.
+    /// </summary>
     public bool enforceSkyFog = true;
+
+    /// <summary>
+    /// Distance in meters where linear fog begins fading geometry.
+    /// </summary>
     public float fogStartDistance = 60f;
+
+    /// <summary>
+    /// Distance in meters where linear fog completely masks geometry before clipping.
+    /// </summary>
     public float fogEndDistance = 195f;
+
+    /// <summary>
+    /// Color of the sky fog, matching the ambient skybox horizon.
+    /// </summary>
     public Color skyFogColor = new Color(0.72f, 0.83f, 0.94f, 1f);
 
+    /// <summary>
+    /// Automatically instantiates a persistent optimizer instance after initial scene load.
+    /// </summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoInitialize()
     {
@@ -48,6 +79,9 @@ public class XRPerformanceOptimizer : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Unity Awake callback. Enforces singleton pattern, marks DontDestroyOnLoad, and applies initial settings.
+    /// </summary>
     private void Awake()
     {
         if (_instance != null && _instance != this)
@@ -63,21 +97,35 @@ public class XRPerformanceOptimizer : MonoBehaviour
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    /// <summary>
+    /// Unity OnDestroy callback. Unregisters scene loaded event handler.
+    /// </summary>
     private void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
     }
 
+    /// <summary>
+    /// Unity Start callback. Applies optimizations to the active starting scene.
+    /// </summary>
     private void Start()
     {
         OptimizeScene(SceneManager.GetActiveScene());
     }
 
+    /// <summary>
+    /// Invoked whenever a new scene is loaded to apply camera and environment optimizations.
+    /// </summary>
+    /// <param name="scene">The loaded scene.</param>
+    /// <param name="mode">The load mode.</param>
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         OptimizeScene(scene);
     }
 
+    /// <summary>
+    /// Configures global application settings including sleep timeout, target framerate, vsync, and shadow distance.
+    /// </summary>
     public void ApplyGlobalPerformanceSettings()
     {
         // 1. Never sleep headset screen during flight
@@ -95,6 +143,10 @@ public class XRPerformanceOptimizer : MonoBehaviour
         Debug.Log($"[XRPerformanceOptimizer] Global XR Settings applied: {targetApplicationFrameRate} FPS, shadowDistance={optimalShadowDistance}m");
     }
 
+    /// <summary>
+    /// Optimizes cameras and environment props for the specified scene.
+    /// </summary>
+    /// <param name="scene">Target scene being optimized.</param>
     public void OptimizeScene(Scene scene)
     {
         ApplyGlobalPerformanceSettings();
@@ -109,6 +161,10 @@ public class XRPerformanceOptimizer : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Adjusts all active cameras in the scene: clamps far clipping plane, disables mobile-costly HDR,
+    /// ensures MSAA is active, and applies layer cull distances for props.
+    /// </summary>
     private void OptimizeCameras()
     {
         Camera[] cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
@@ -138,6 +194,9 @@ public class XRPerformanceOptimizer : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Configures atmospheric sky fog and dynamically assigns small urban props to the CityProps layer for GPU distance culling.
+    /// </summary>
     private void OptimizeCityEnvironment()
     {
         // 1. Atmospheric sky fog to mask the 200m far clipping smoothly
@@ -202,6 +261,9 @@ public class XRPerformanceOptimizer : MonoBehaviour
     private readonly List<UnityEngine.XR.InputDevice> _xrLeftDevices = new List<UnityEngine.XR.InputDevice>();
     private bool _wasStickRecenterPressed = false;
 
+    /// <summary>
+    /// Unity Update callback. Monitors inputs (VR left stick click, gamepad L3, keyboard 'C'/'F12') to trigger origin recentering.
+    /// </summary>
     private void Update()
     {
         // 1. VR Left Controller Thumbstick Click (L3 / primary2DAxisClick)

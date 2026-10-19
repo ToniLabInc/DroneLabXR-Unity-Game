@@ -5,46 +5,118 @@ using UnityEngine.Networking;
 using System.Text;
 using UnityEngine.SceneManagement;
 
-public class SessionManager : MonoBehaviour
+/// <summary>
+/// Controls the mission session lifecycle, requesting session UUIDs from the FastAPI backend,
+/// initializing networked subsystems (WHIP stream, Socket.IO chat, telemetry), and reporting grades.
+/// Implements <see cref="ISessionService"/> for service locator decoupling.
+/// </summary>
+public class SessionManager : MonoBehaviour, ISessionService
 {
+    /// <summary>
+    /// Singleton instance accessor.
+    /// </summary>
+    public static SessionManager Instance { get; private set; }
+
     // These are the golden keys the rest of your game will use
+    /// <summary>
+    /// Active backend session GUID returned from the server or generated for offline guest mode.
+    /// </summary>
     public static string SessionId { get; private set; }
+
+    /// <summary>
+    /// Unified room key formatted as <c>session_{SessionId}</c> used for WebRTC WHIP and Socket.IO chat.
+    /// </summary>
     public static string RoomKey { get; private set; }
 
+    // ISessionService Implementation
+    /// <summary>Active session GUID string from <see cref="ISessionService"/>.</summary>
+    public string CurrentSessionId => SessionId;
+    /// <summary>Active unified room key string from <see cref="ISessionService"/>.</summary>
+    public string CurrentRoomKey => RoomKey;
+    /// <summary>Current active numeric mission ID from <see cref="ISessionService"/>.</summary>
+    public int CurrentMissionId => currentMissionId;
+
+    /// <summary>
+    /// Numeric identifier for the active mission level (1 through 5).
+    /// </summary>
     [Header("Mission Settings")]
     [Tooltip("The ID of the current level/mission")]
     public int currentMissionId = 1; 
 
     // --- JSON DATA STRUCTURES ---
+    /// <summary>
+    /// Serialized client metadata transmitted when provisioning a new session.
+    /// </summary>
     [System.Serializable]
     private class ClientInfo
     {
+        /// <summary>Application semantic version.</summary>
         public string app_version = "1.4.0";
+        /// <summary>Target hardware model designation.</summary>
         public string device = "Quest 3S";
     }
 
+    /// <summary>
+    /// Serialized JSON payload for the POST /api/sessions session creation request.
+    /// </summary>
     [System.Serializable]
     private class SessionPayload
     {
+        /// <summary>Numeric level/mission ID.</summary>
         public int mission_id;
+        /// <summary>Hardware and application details.</summary>
         public ClientInfo client_info;
+        /// <summary>Learner email address.</summary>
         public string learner_id;
+        /// <summary>Learner database user GUID.</summary>
         public string user_id;
     }
 
+    /// <summary>
+    /// Serialized JSON response returned by the backend session creation endpoint.
+    /// </summary>
     [System.Serializable]
     private class SessionResponse
     {
+        /// <summary>Assigned session GUID string.</summary>
         public string id; // The backend returns a UUID
     }
 
+    /// <summary>
+    /// Prevents duplicate shutdown and grade submission calls.
+    /// </summary>
     private bool isSessionClosing = false;
 
+    /// <summary>
+    /// Assigns singleton instance and detects the active mission ID from scene name.
+    /// </summary>
     private void Awake()
     {
+        Instance = this;
         ResolveMissionIdFromScene();
     }
 
+    /// <summary>
+    /// Registers this service with the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnEnable()
+    {
+        ServiceLocator.Register<ISessionService>(this);
+        ServiceLocator.Register<SessionManager>(this);
+    }
+
+    /// <summary>
+    /// Unregisters this service from the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnDisable()
+    {
+        ServiceLocator.Unregister<ISessionService>();
+        ServiceLocator.Unregister<SessionManager>();
+    }
+
+    /// <summary>
+    /// Parses the active Unity scene name to automatically infer the numeric mission ID.
+    /// </summary>
     private void ResolveMissionIdFromScene()
     {
         string sceneName = SceneManager.GetActiveScene().name;
@@ -73,7 +145,9 @@ public class SessionManager : MonoBehaviour
         Debug.Log($"[SessionManager] Detected Active Scene '{sceneName}' -> currentMissionId = {currentMissionId}");
     }
 
-    // Run this the moment the level loads
+    /// <summary>
+    /// Verifies authentication and initiates asynchronous session creation on mission startup.
+    /// </summary>
     private void Start()
     {
         ResolveMissionIdFromScene();
@@ -89,6 +163,10 @@ public class SessionManager : MonoBehaviour
         StartCoroutine(CreateGameSession());
     }
 
+    /// <summary>
+    /// Coroutine requesting a new session GUID from the backend or generating local offline credentials.
+    /// </summary>
+    /// <returns>IEnumerator for coroutine sequencing.</returns>
     private IEnumerator CreateGameSession()
     {
         // 0. Offline Guest Mode bypass: generate local session without network dependency
@@ -160,15 +238,27 @@ public class SessionManager : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// Serialized JSON payload for the PATCH /api/sessions/<c>session_id</c> grade reporting request.
+    /// </summary>
     [System.Serializable]
     private class GradePayload
     {
+        /// <summary>True if the user finished all mission objectives.</summary>
         public bool completed;
+        /// <summary>Session conclusion status ("completed", "failed", or "aborted").</summary>
         public string outcome; // "completed", "failed", "aborted"
+        /// <summary>Final calculated percentage grade score (0 to 100).</summary>
         public float score;
     }
 
-    // Call this when the mission ends (supports outcome: "completed", "failed", "aborted", with optional transition callback)
+    /// <summary>
+    /// Closes the active session, reports final score and outcome to the backend, shuts down subsystems,
+    /// and invokes completion or transitions to the Menu scene.
+    /// </summary>
+    /// <param name="finalScore">Calculated score (0 to 100).</param>
+    /// <param name="outcome">Mission outcome state ("completed", "failed", or "aborted").</param>
+    /// <param name="onComplete">Optional completion callback executed after teardown.</param>
     public void EndSessionAndSubmitGrade(float finalScore, string outcome = "completed", Action onComplete = null)
     {
         if (isSessionClosing)
@@ -190,6 +280,13 @@ public class SessionManager : MonoBehaviour
         StartCoroutine(SubmitGradeRoutine(finalScore, outcome, onComplete));
     }
 
+    /// <summary>
+    /// Coroutine dispatching PATCH grade data to the server, stopping subsystems, and sending completion xAPI statements.
+    /// </summary>
+    /// <param name="score">Final numeric grade score.</param>
+    /// <param name="outcome">Mission outcome status.</param>
+    /// <param name="onComplete">Optional completion callback.</param>
+    /// <returns>IEnumerator for coroutine execution.</returns>
     private IEnumerator SubmitGradeRoutine(float score, string outcome, Action onComplete)
     {
         if (AuthManager.IsGuestMode)
@@ -254,9 +351,9 @@ public class SessionManager : MonoBehaviour
             // 5. Clean teardown of active streams & sockets
             try
             {
-                FindFirstObjectByType<VideoStreamManager>()?.StopStreaming();
-                FindFirstObjectByType<TelemetryManager>()?.StopTelemetry();
-                FindFirstObjectByType<ChatManager>()?.StopChat();
+                if (ServiceLocator.TryGet<VideoStreamManager>(out var video)) video.StopStreaming();
+                if (ServiceLocator.TryGet<TelemetryManager>(out var tel)) tel.StopTelemetry();
+                if (ServiceLocator.TryGet<ChatManager>(out var chat)) chat.StopChat();
             }
             catch (Exception ex)
             {
@@ -289,8 +386,13 @@ public class SessionManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Teardown handler ensuring emergency synchronous abort is sent if the session was left lingering unclosed.
+    /// </summary>
     private void OnDestroy()
     {
+        if (Instance == this) Instance = null;
+
         // Safety net: if the scene is destroyed or reloaded while a session is active and not cleanly closed,
         // send an immediate abort to the server so the session is never abandoned to time out (KPI4 penalty).
         if (!isSessionClosing && !string.IsNullOrEmpty(SessionId))
@@ -303,6 +405,11 @@ public class SessionManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Sends a low-level synchronous HTTP PATCH request marking the abandoned session as aborted to prevent KPI penalties.
+    /// </summary>
+    /// <param name="sessionId">The lingering session GUID.</param>
+    /// <param name="token">JWT bearer authentication token.</param>
     private static void SendAbortSync(string sessionId, string token)
     {
         try
@@ -332,6 +439,9 @@ public class SessionManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Boots up peripheral networked subsystems: WebRTC WHIP streaming, Socket.IO chat, and WebSocket telemetry.
+    /// </summary>
     private void StartSubsystems()
     {
         if (AuthManager.IsGuestMode)
@@ -343,8 +453,7 @@ public class SessionManager : MonoBehaviour
         Debug.Log("Session secured. Booting up Stream, Chat, and Telemetry...");
         
         // 1. Start the Video Stream (WHIP to session_<id>)
-        VideoStreamManager videoManager = FindFirstObjectByType<VideoStreamManager>();
-        if (videoManager != null)
+        if (ServiceLocator.TryGet<VideoStreamManager>(out var videoManager))
         {
             videoManager.StartStreaming();
         }
@@ -354,8 +463,7 @@ public class SessionManager : MonoBehaviour
         }
         
         // 2. Start Chat (Socket.IO joining session_<id>)
-        ChatManager chatManager = FindFirstObjectByType<ChatManager>();
-        if (chatManager != null)
+        if (ServiceLocator.TryGet<ChatManager>(out var chatManager))
         {
             chatManager.StartChat();
         }
@@ -369,8 +477,7 @@ public class SessionManager : MonoBehaviour
         xAPIManager.SendStatement("http://adlnet.gov/expapi/verbs/launched", "launched", activityIri, "Drone Mission " + currentMissionId);
         
         // 4. Start Telemetry WebSocket
-        TelemetryManager telemetry = FindFirstObjectByType<TelemetryManager>();
-        if (telemetry != null)
+        if (ServiceLocator.TryGet<TelemetryManager>(out var telemetry))
         {
             telemetry.StartTelemetry();
         }

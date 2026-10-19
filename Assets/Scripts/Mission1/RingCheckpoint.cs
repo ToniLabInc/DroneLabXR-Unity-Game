@@ -1,39 +1,59 @@
 using UnityEngine;
 
+/// <summary>
+/// Slalom waypoint ring checkpoint for Mission 1 navigation training.
+/// Detects drone pass-through via trigger collision, updates scoring via <see cref="GameManager"/>,
+/// publishes progress through <see cref="MissionEventBus"/>, delivers tactile haptics,
+/// transitions visual material color, and features a procedural sky beacon pillar for orientation.
+/// </summary>
 public class RingCheckpoint : MonoBehaviour
 {
     [Header("Visual Settings")]
+    /// <summary>Material color applied after the drone traverses this ring.</summary>
     public Color passedColor = Color.green;
+
+    /// <summary>Material color while this ring is active and awaiting traversal.</summary>
     public Color activeColor = Color.red;
+
+    /// <summary>Mesh renderer of the visual ring torus.</summary>
     public MeshRenderer ringRenderer;
 
     [Header("Sky Beacon (VR Navigation Pillar)")]
+    /// <summary>Enables a vertical procedural light pillar reaching into the sky for long-range VR visibility.</summary>
     [Tooltip("Enable high-visibility vertical light pillar reaching into the sky so players can spot objectives off-screen")]
     public bool enableSkyBeacon = true;
 
+    /// <summary>Vertical height of the light pillar in meters.</summary>
     [Tooltip("Vertical height of the light pillar in meters")]
     public float beaconHeight = 40f;
 
+    /// <summary>Width and thickness of the light pillar.</summary>
     [Tooltip("Width / thickness of the light pillar")]
     public float beaconWidth = 0.4f;
 
+    /// <summary>Color tint and alpha of the sky beacon light pillar.</summary>
     [Tooltip("Color of the sky beacon")]
     public Color beaconColor = new Color(0.1f, 0.85f, 1f, 0.75f); // Vibrant Cyan/Sky Blue
 
+    /// <summary>If true, subtly modulates beacon width with a sine wave to attract peripheral VR vision.</summary>
     [Tooltip("Subtly pulse the light pillar to catch peripheral VR vision")]
     public bool pulseBeacon = true;
 
+    /// <summary>Optional custom prefab or light beam object. If null, a zero-overhead procedural beam is auto-generated.</summary>
     [Tooltip("Optional custom prefab or light beam object. If null, a zero-overhead procedural beam is auto-generated")]
     public GameObject customBeaconObject;
 
     [Header("Detection Settings")]
+    /// <summary>Collider tag required to trigger checkpoint completion.</summary>
     public string droneTag = "Player";
 
     [Header("UI Instructions")]
+    /// <summary>Optional pilot instruction message displayed upon reaching this ring.</summary>
     [Tooltip("Type a message here ONLY for the first ring!")]
     public string newInstructionMessage = "";
 
     [Header("Chained Checkpoints (Optional)")]
+    /// <summary>Optional next checkpoint GameObject to activate upon clearing this ring.</summary>
     [Tooltip("Optional reference to next checkpoint to activate upon clearing this ring")]
     public GameObject nextCheckpoint;
 
@@ -137,14 +157,13 @@ public class RingCheckpoint : MonoBehaviour
             ChangeColor();
             DisableBeacon();
             VRHapticFeedback.Success();
+
+            // Publish to Observer Event Bus
+            MissionEventBus.PublishCheckpointCleared(0, transform.position);
             
             if (GameManager.instance != null)
             {
                 GameManager.instance.AddPoint();
-            }
-            else
-            {
-                Debug.LogWarning("I was hit, but there is no GameManager in the scene!");
             }
 
             if (nextCheckpoint != null)

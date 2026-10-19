@@ -3,26 +3,42 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 
-public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
+/// <summary>
+/// Mission 3 (Autonomous Flight Planning) &amp; Mission 5 (Swarm Operations) drone controller.
+/// Executes autonomous waypoint path navigation, 360-degree surveillance scans,
+/// Return-To-Launch (RTL) recovery procedures, waypoint efficiency evaluations, and multi-UAV swarm maneuvers.
+/// </summary>
+public class AutonomousFlightController : MissionBase
 {
     [Header("Flight Plan")]
+    /// <summary>Sequential list of waypoint transforms defining the autonomous flight route.</summary>
     [Tooltip("The waypoints the drone will visit")]
     public List<Transform> flightPath = new List<Transform>();
 
     [Header("Grading System")]
+    /// <summary>Trigger colliders marking mandatory inspection target zones.</summary>
     [Tooltip("Drag your invisible Trigger Box Colliders here!")]
     public Collider[] targetZones;
+
+    /// <summary>If true, instantiates semi-transparent green visualization cubes around target zones.</summary>
     public bool showZonesInGame = true;
 
     [Header("Settings")]
+    /// <summary>Linear autonomous transit speed in meters per second.</summary>
     public float flightSpeed = 5f;
+
+    /// <summary>Angular yaw rotation speed (degrees per second) during 360-degree area scans.</summary>
     public float scanSpeed = 45f; // degrees per second
+
+    /// <summary>Dwell time (seconds) to hold position and scan at each waypoint (0 for continuous transit).</summary>
     public float scanTimePerWaypoint = 0f; // Set to 0 to fly continuously without pausing
 
     [Header("Time Grading")]
+    /// <summary>Par time threshold (seconds) for full autonomous route execution.</summary>
     public float targetTimeSeconds = 60f;
+
+    /// <summary>Score deduction per second elapsed over target time.</summary>
     public float timePenaltyPerSecond = 1f;
-    private float missionStartTime = 0f;
 
     private bool isFlying = false;
     private bool isReturningToLaunch = false;
@@ -30,16 +46,22 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
     private Coroutine flightCoroutine;
     
     [Header("Swarm Control")]
+    /// <summary>If true, drone operates under Mission 5 SwarmManager orchestration.</summary>
     public bool isSwarmMode = false;
+
+    /// <summary>Action callback invoked when an autonomous route or swarm maneuver concludes.</summary>
     public System.Action<AutonomousFlightController> OnFlightComplete;
 
+    /// <summary>Gets the drone's initial takeoff pad position.</summary>
     public Vector3 InitialPosition => initialPosition;
     private Vector3 initialPosition;
     private Quaternion initialRotation;
 
+    /// <summary>LineRenderer visualizing the planned flight trajectory between waypoints.</summary>
     public LineRenderer pathLine;
 
     [Header("UI Feedback")]
+    /// <summary>HUD text element displaying autonomous flight status.</summary>
     public TextMeshProUGUI statusText;
 
     private bool missionComplete = false;
@@ -47,19 +69,54 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
     private DroneController manualController;
     private Transform minimapLabel;
 
-    private void Start()
+    protected override void Awake()
     {
+        base.Awake();
+        missionId = 3;
         initialPosition = transform.position;
         initialRotation = transform.rotation;
         manualController = GetComponent<DroneController>();
 
         Transform labelTransform = transform.Find("Label");
         if (labelTransform != null) minimapLabel = labelTransform;
+    }
+
+    protected override void Start()
+    {
+        base.Start();
 
         if (showZonesInGame && !isSwarmMode)
         {
             CreateZoneVisuals();
         }
+
+        if (!isSwarmMode)
+        {
+            StartMission();
+        }
+    }
+
+    protected override void Update()
+    {
+        if (!isSwarmMode)
+        {
+            base.Update();
+        }
+    }
+
+    protected override void OnMissionStarted()
+    {
+        Debug.Log("[AutonomousFlightController] Mission 3 started.");
+    }
+
+    protected override float CalculateFinalGrade()
+    {
+        return CalculateGrade();
+    }
+
+    protected override float CalculateAbortGrade()
+    {
+        return CalculateGrade() * 0.5f;
     }
 
     private void LateUpdate()
@@ -112,6 +169,10 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         }
     }
 
+    /// <summary>
+    /// Adds a waypoint transform to the autonomous flight trajectory, updates the trajectory LineRenderer, and emits an xAPI statement.
+    /// </summary>
+    /// <param name="newWaypoint">Transform representing the target 3D waypoint coordinate.</param>
     public void AddWaypointToPlan(Transform newWaypoint)
     {
         if (!flightPath.Contains(newWaypoint))
@@ -129,6 +190,9 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         }
     }
 
+    /// <summary>
+    /// Disables manual flight controls and begins autonomous navigation along the planned waypoint route.
+    /// </summary>
     public void ExecuteFlightPlan()
     {
         if (flightPath.Count > 0)
@@ -243,13 +307,10 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         if (!missionComplete)
         {
             missionComplete = true;
-            // --- DYNAMIC GRADING INJECTED HERE (Mission 3 only) ---
-            float finalGrade = CalculateGrade();
-            Debug.Log($"Mission Complete! Final Grade: {finalGrade}%");
-
-            SessionManager session = FindFirstObjectByType<SessionManager>();
-            if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "completed");
-            else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+            if (!isSwarmMode)
+            {
+                FinishMission("completed");
+            }
         }
     }
 
@@ -331,13 +392,16 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         {
             Debug.Log("Drone entered FinalScanZone. Mission Complete!");
             missionComplete = true;
-            
-            float finalGrade = CalculateGrade();
-            SessionManager session = FindFirstObjectByType<SessionManager>();
-            if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "completed");
+            if (!isSwarmMode)
+            {
+                FinishMission("completed");
+            }
         }
     }
 
+    /// <summary>
+    /// Initiates autonomous Return-To-Launch (RTL) fail-safe recovery: ascends to safe ceiling, cruises above pad, and descends to land.
+    /// </summary>
     public void ExecuteRTL()
     {
         Debug.Log("Executing Return To Launch (RTL)...");
@@ -369,6 +433,9 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         flightCoroutine = StartCoroutine(FollowPathRoutine());
     }
 
+    /// <summary>
+    /// Resets the drone position, clears the waypoint plan, and restores manual flight controls.
+    /// </summary>
     public void ResetMission()
     {
         VRHapticFeedback.Click();
@@ -411,8 +478,7 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         }
 
         // Inform MapPlanner to clear mini-waypoints
-        MapPlanner mapPlanner = FindFirstObjectByType<MapPlanner>();
-        if (mapPlanner != null)
+        if (ServiceLocator.TryGet<MapPlanner>(out var mapPlanner))
         {
             mapPlanner.ClearMiniWaypoints();
         }
@@ -422,6 +488,11 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
 
     // --- NEW SYNCHRONIZED SWARM STATE MACHINE METHODS ---
 
+    /// <summary>
+    /// Commands the swarm drone to navigate autonomously through an array of 3D path points.
+    /// </summary>
+    /// <param name="points">Array of target coordinates in sequence.</param>
+    /// <param name="onComplete">Callback invoked upon reaching the final coordinate.</param>
     public void SwarmFlyTo(Vector3[] points, System.Action onComplete)
     {
         if (flightCoroutine != null) StopCoroutine(flightCoroutine);
@@ -472,6 +543,10 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         if (onComplete != null) onComplete.Invoke();
     }
 
+    /// <summary>
+    /// Rotates the drone 360 degrees on the Y axis to perform a situational surveillance scan.
+    /// </summary>
+    /// <param name="onComplete">Callback invoked when the 360-degree rotation completes.</param>
     public void SwarmScan360(System.Action onComplete)
     {
         if (flightCoroutine != null) StopCoroutine(flightCoroutine);
@@ -503,6 +578,11 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         if (onComplete != null) onComplete.Invoke();
     }
 
+    /// <summary>
+    /// Navigates the swarm drone to a designated landing pad coordinate and powers down.
+    /// </summary>
+    /// <param name="landPoint">World-space coordinate of the landing site.</param>
+    /// <param name="onComplete">Callback invoked after landing is complete.</param>
     public void SwarmLand(Vector3 landPoint, System.Action onComplete)
     {
         if (flightCoroutine != null) StopCoroutine(flightCoroutine);
@@ -547,9 +627,9 @@ public class AutonomousFlightController : MonoBehaviour, ITelemetryProvider
         }
     }
 
-    public Dictionary<string, object> GetTelemetryData()
+    public override Dictionary<string, object> GetTelemetryData()
     {
-        Dictionary<string, object> data = new Dictionary<string, object>();
+        Dictionary<string, object> data = base.GetTelemetryData();
         
         if (flightPath != null)
         {

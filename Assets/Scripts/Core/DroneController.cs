@@ -1,10 +1,17 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// Primary flight dynamics controller for the multirotor UAV simulation.
+/// Implements realistic 6-DOF physics including tilt-compensated vertical thrust,
+/// aerodynamic linear and angular drag, smooth input filtering, OpenXR haptic motor rumble,
+/// and decoupled strategy-pattern flight input (VR Touch, Gamepad, Keyboard).
+/// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
 {
     [Header("Input Mode Switcher")]
+    /// <summary>If true, enables dual-stick gamepad mode instead of OpenXR VR Touch mode.</summary>
     [Tooltip("Check this to start the game in Gamepad Mode instead of VR Mode")]
     public bool useGamepad = false;
 
@@ -37,10 +44,26 @@ public class DroneController : MonoBehaviour
     [SerializeField] private InputActionReference rightThumbstick; 
     
     [Header("VR Flight Haptics")]
+    /// <summary>Enables subtle continuous motor vibration on the left VR controller proportional to throttle level.</summary>
     [Tooltip("Enable subtle continuous motor rumble in the left hand when throttling up")]
     public bool enableThrottleRumble = true;
+    /// <summary>Minimum haptic vibration intensity during hover / low throttle.</summary>
     [Range(0.02f, 0.25f)] public float minRumbleIntensity = 0.05f;
+    /// <summary>Maximum haptic vibration intensity under full throttle punch.</summary>
     [Range(0.10f, 0.40f)] public float maxRumbleIntensity = 0.18f;
+
+    [Header("VR Flight Immersion & Comfort")]
+    /// <summary>Automatically attaches the diegetic FPV flight instrument HUD in VR.</summary>
+    [Tooltip("Automatically attaches the authentic FPV flight instrument HUD in VR")]
+    public bool enableFlightHUD = true;
+
+    /// <summary>Automatically attaches the procedural DSP aerodynamic wind rush audio synthesizer.</summary>
+    [Tooltip("Automatically attaches aerodynamic wind rush audio")]
+    public bool enableWindAudio = true;
+
+    /// <summary>Automatically attaches the dynamic comfort tunneling vignette to prevent motion sickness.</summary>
+    [Tooltip("Automatically attaches dynamic comfort tunneling vignette")]
+    public bool enableComfortVignette = true;
 
     private float _lastRumbleTime = 0f;
     private Rigidbody rb;
@@ -51,18 +74,38 @@ public class DroneController : MonoBehaviour
     private float currentRollTilt, targetRollTilt, rollVelocity;
     private float currentYaw, targetYaw, yawVelocity;
     
+    /// <summary>Current world-space Y heading angle (degrees) of the drone.</summary>
     [HideInInspector] public float currentYRotation; 
 
     // Public telemetry and audio accessors
+    /// <summary>Filtered throttle input value (-1.0 to 1.0).</summary>
     public float ThrottleInput => throttleInput;
+
+    /// <summary>Filtered pitch input value (-1.0 to 1.0).</summary>
     public float PitchInput => pitchInput;
+
+    /// <summary>Filtered roll input value (-1.0 to 1.0).</summary>
     public float RollInput => rollInput;
+
+    /// <summary>Filtered yaw input value (-1.0 to 1.0).</summary>
     public float YawInput => yawInput;
+
+    /// <summary>Current instantaneous upward thrust acceleration in m/s².</summary>
     public float CurrentThrust => currentThrust;
+
+    /// <summary>Target upward thrust acceleration in m/s² demanded by input.</summary>
     public float TargetThrust => targetThrust;
+
+    /// <summary>Maximum achievable upward thrust acceleration in m/s².</summary>
     public float MaxThrust => maxThrust;
+
+    /// <summary>Upward thrust acceleration required to counteract gravity in hover (9.81 m/s²).</summary>
     public float HoverThrust => hoverThrust;
+
+    /// <summary>Normalized current thrust ratio from 0.0 (idle) to 1.0 (max thrust).</summary>
     public float NormalizedThrust => Mathf.Clamp01(currentThrust / Mathf.Max(maxThrust, 0.001f));
+
+    /// <summary>Calculates combined motor load ratio (0.0 to 1.0) blending stick input and active thrust.</summary>
     public float MotorLoadRatio
     {
         get
@@ -90,14 +133,34 @@ public class DroneController : MonoBehaviour
         targetYaw = currentYRotation;
     }
 
+    private void Start()
+    {
+        if (enableWindAudio && GetComponent<DroneWindAudio>() == null)
+        {
+            gameObject.AddComponent<DroneWindAudio>();
+        }
+
+        if (enableFlightHUD && GetComponent<VRFlightHUD>() == null)
+        {
+            gameObject.AddComponent<VRFlightHUD>();
+        }
+
+        if (enableComfortVignette && GetComponent<VRComfortVignette>() == null)
+        {
+            gameObject.AddComponent<VRComfortVignette>();
+        }
+    }
+
     private void OnEnable()
     {
+        ServiceLocator.Register<DroneController>(this);
         if (leftThumbstick != null) leftThumbstick.action.Enable();
         if (rightThumbstick != null) rightThumbstick.action.Enable();
     }
     
     private void OnDisable()
     {
+        ServiceLocator.Unregister<DroneController>();
         if (leftThumbstick != null) leftThumbstick.action.Disable();
         if (rightThumbstick != null) rightThumbstick.action.Disable();
     }
@@ -126,9 +189,13 @@ public class DroneController : MonoBehaviour
         // smoothly position the XR camera rig behind the drone so the player has a full 3rd-person chase view!
         if (useGamepad)
         {
-            if (xrCameraRigRoot == null && Camera.main != null)
+            if (xrCameraRigRoot == null)
             {
-                xrCameraRigRoot = Camera.main.transform.root;
+                Camera mainCam = Camera.main;
+                if (mainCam != null)
+                {
+                    xrCameraRigRoot = mainCam.transform.root;
+                }
             }
 
             if (xrCameraRigRoot != null && xrCameraRigRoot != transform)
@@ -181,9 +248,14 @@ public class DroneController : MonoBehaviour
     }
 
     [Header("Flight Arming / Staging")]
+    /// <summary>Master switch indicating whether flight controls and physics responses are active.</summary>
     [Tooltip("If false, flight controls are locked and the drone remains disarmed/stationary.")]
     public bool isFlightEnabled = true;
 
+    /// <summary>
+    /// Arms or disarms the flight controls. When disarmed, all flight inputs and physics velocities are zeroed.
+    /// </summary>
+    /// <param name="enabled"><c>true</c> to arm flight controls; <c>false</c> to disarm and hold position.</param>
     public void SetFlightEnabled(bool enabled)
     {
         isFlightEnabled = enabled;
@@ -203,25 +275,15 @@ public class DroneController : MonoBehaviour
         }
     }
 
-    private UnityEngine.XR.InputDevice _xrLeftDevice;
-    private UnityEngine.XR.InputDevice _xrRightDevice;
-    private float _nextXRDeviceCheckTime = 0f;
+    private IFlightInputStrategy _vrStrategy;
+    private IFlightInputStrategy _gamepadStrategy;
+    private IFlightInputStrategy _keyboardStrategy;
 
-    private void RefreshXRDevicesIfNeeded()
+    private void InitializeInputStrategies()
     {
-        if (Time.unscaledTime >= _nextXRDeviceCheckTime && (!_xrLeftDevice.isValid || !_xrRightDevice.isValid))
-        {
-            _nextXRDeviceCheckTime = Time.unscaledTime + 2.0f;
-            var leftList = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
-            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
-                UnityEngine.XR.InputDeviceCharacteristics.Left | UnityEngine.XR.InputDeviceCharacteristics.Controller, leftList);
-            if (leftList.Count > 0) _xrLeftDevice = leftList[0];
-
-            var rightList = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
-            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
-                UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, rightList);
-            if (rightList.Count > 0) _xrRightDevice = rightList[0];
-        }
+        _vrStrategy = new VRTouchFlightInputStrategy(leftThumbstick, rightThumbstick);
+        _gamepadStrategy = new GamepadFlightInputStrategy();
+        _keyboardStrategy = new KeyboardFlightInputStrategy();
     }
 
     private void ProcessInput()
@@ -235,74 +297,24 @@ public class DroneController : MonoBehaviour
             return;
         }
 
-        Vector2 leftStick = Vector2.zero;
-        Vector2 rightStick = Vector2.zero;
+        if (_vrStrategy == null) InitializeInputStrategies();
 
-        // 1. Read from Gamepad if active
-        if (useGamepad && Gamepad.current != null)
-        {
-            leftStick = Gamepad.current.leftStick.ReadValue();
-            rightStick = Gamepad.current.rightStick.ReadValue();
-        }
-        else
-        {
-            // 2. Read from VR InputActionReferences if assigned
-            if (leftThumbstick != null && leftThumbstick.action != null)
-            {
-                if (!leftThumbstick.action.enabled) leftThumbstick.action.Enable();
-                leftStick = leftThumbstick.action.ReadValue<Vector2>();
-            }
-            if (rightThumbstick != null && rightThumbstick.action != null)
-            {
-                if (!rightThumbstick.action.enabled) rightThumbstick.action.Enable();
-                rightStick = rightThumbstick.action.ReadValue<Vector2>();
-            }
+        // 1. Query appropriate strategy based on control mode
+        IFlightInputStrategy activeStrategy = useGamepad ? _gamepadStrategy : _vrStrategy;
+        FlightInputData data = activeStrategy.ReadFlightInput();
 
-            // 3. Fallback: Direct VR Controller Thumbstick (primary2DAxis)
-            if (leftStick == Vector2.zero || rightStick == Vector2.zero)
-            {
-                RefreshXRDevicesIfNeeded();
-                if (leftStick == Vector2.zero && _xrLeftDevice.isValid)
-                {
-                    _xrLeftDevice.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out leftStick);
-                }
-                if (rightStick == Vector2.zero && _xrRightDevice.isValid)
-                {
-                    _xrRightDevice.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out rightStick);
-                }
-            }
+        // 2. Keyboard fallback in Editor / debugging if primary stick is untouched
+        if (!data.HasInput && _keyboardStrategy.IsConnected())
+        {
+            var kbData = _keyboardStrategy.ReadFlightInput();
+            if (kbData.HasInput) data = kbData;
         }
 
-        // 4. Keyboard Fallback (WASD + Arrows or IJKL)
-        if (Keyboard.current != null)
-        {
-            if (leftStick == Vector2.zero)
-            {
-                float kbThrottle = (Keyboard.current.wKey.isPressed ? 1f : 0f) - (Keyboard.current.sKey.isPressed ? 1f : 0f);
-                float kbYaw = (Keyboard.current.dKey.isPressed ? 1f : 0f) - (Keyboard.current.aKey.isPressed ? 1f : 0f);
-                if (kbThrottle != 0f || kbYaw != 0f) leftStick = new Vector2(kbYaw, kbThrottle);
-            }
-            if (rightStick == Vector2.zero)
-            {
-                float kbPitch = ((Keyboard.current.upArrowKey.isPressed || Keyboard.current.iKey.isPressed) ? 1f : 0f) - 
-                                ((Keyboard.current.downArrowKey.isPressed || Keyboard.current.kKey.isPressed) ? 1f : 0f);
-                float kbRoll = ((Keyboard.current.rightArrowKey.isPressed || Keyboard.current.lKey.isPressed) ? 1f : 0f) - 
-                               ((Keyboard.current.leftArrowKey.isPressed || Keyboard.current.jKey.isPressed) ? 1f : 0f);
-                if (kbPitch != 0f || kbRoll != 0f) rightStick = new Vector2(kbRoll, kbPitch);
-            }
-        }
-
-        // 2. Split the Vector2 into our 4 drone inputs
-        throttleInput = leftStick.y; // Left Stick Up/Down = Lift
-        yawInput = leftStick.x;      // Left Stick Left/Right = Turn
-        pitchInput = rightStick.y;   // Right Stick Up/Down = Forward/Back
-        rollInput = rightStick.x;    // Right Stick Left/Right = Strafe
-
-        // 3. Apply Deadzone
-        if (Mathf.Abs(throttleInput) < inputDeadzone) throttleInput = 0.0f;
-        if (Mathf.Abs(yawInput) < inputDeadzone) yawInput = 0.0f;
-        if (Mathf.Abs(pitchInput) < inputDeadzone) pitchInput = 0.0f;
-        if (Mathf.Abs(rollInput) < inputDeadzone) rollInput = 0.0f;
+        // 3. Apply Deadzone filtering
+        throttleInput = Mathf.Abs(data.Throttle) < inputDeadzone ? 0f : data.Throttle;
+        yawInput = Mathf.Abs(data.Yaw) < inputDeadzone ? 0f : data.Yaw;
+        pitchInput = Mathf.Abs(data.Pitch) < inputDeadzone ? 0f : data.Pitch;
+        rollInput = Mathf.Abs(data.Roll) < inputDeadzone ? 0f : data.Roll;
 
         // Calculate targets
         targetThrust = hoverThrust + (throttleInput * (maxThrust - hoverThrust));

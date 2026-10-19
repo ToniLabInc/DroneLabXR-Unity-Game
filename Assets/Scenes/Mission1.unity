@@ -3186,6 +3186,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DroneFollow
   droneTransform: {fileID: 714732959}
   localOffset: {x: 0, y: 1.5, z: -5}
+  lockRotation: 1
+  alignWithInitialDroneYaw: 1
+  fixedEulerAngles: {x: 0, y: 0, z: 0}
   followSpeed: 5
   rotationSpeed: 3
 --- !u!20 &1112095049 stripped
@@ -4777,13 +4780,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab164afaeae1b3369b7eed7766cf26c1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
+  missionId: 1
+  mainMenuSceneName: Menu
+  menuButton: {fileID: 8499372660486554594, guid: d00d6546b681e39c1b53b8284bb6109c, type: 3}
   currentScore: 0
   maxScore: 5
   targetTimeInSeconds: 60
   penaltyPerSecondOver: 0.5
   instructionText: {fileID: 648640574}
-  mainMenuSceneName: Menu
-  menuButton: {fileID: 8499372660486554594, guid: d00d6546b681e39c1b53b8284bb6109c, type: 3}
 --- !u!4 &1616960823
 Transform:
   m_ObjectHideFlags: 0
@@ -7165,75 +7169,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 46341babc57b56269818dc68dadaf2bc, type: 3}
---- !u!1001 &3950073669276460728
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 203828223208587822, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_Name
-      value: CinemachineCamera
-      objectReference: {fileID: 0}
-    - target: {fileID: 203828223208587822, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4754566044778680356, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: FollowOffset.y
-      value: 1.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 2.25
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -5
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.98940045
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.14521314
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 8.1411805e-10
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -1.194873e-10
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6537234509102263535, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6567786429932339917, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
-      propertyPath: Target.TrackingTarget
-      value: 
-      objectReference: {fileID: 1740863035}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 8bf03239c1750a5f18303ab6373caee6, type: 3}
 --- !u!1001 &5809832645457383410
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7448,7 +7383,6 @@ SceneRoots:
   - {fileID: 243169925}
   - {fileID: 2119121519}
   - {fileID: 1616960823}
-  - {fileID: 3950073669276460728}
   - {fileID: 201681747}
   - {fileID: 2008564656855470114}
   - {fileID: 5809832645457383410}

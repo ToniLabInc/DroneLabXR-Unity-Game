@@ -22,11 +22,15 @@
     - [Flight Arming and Pre-Flight Lockdown](#flight-arming-and-pre-flight-lockdown)
     - [Collision Detection and Tactile Haptics](#collision-detection-and-tactile-haptics)
   - [5.3 Drone Border Control](#53-drone-border-control)
-  - [5.4 Drone Engine Audio](#54-drone-engine-audio)
+  - [5.4 Drone Audio Systems](#54-drone-audio-systems)
+    - [DroneEngineAudio.cs - 3D Engine Acoustics](#droneengineaudiocs---3d-engine-acoustics)
+    - [DroneWindAudio.cs - Procedural Aerodynamic Wind Rush](#dronewindaudiocs---procedural-aerodynamic-wind-rush)
   - [5.5 Camera Systems](#55-camera-systems)
     - [DroneFollow.cs - Third-Person Camera](#dronefollowcs---third-person-camera)
     - [StreamCamera - Live Stream Camera (VideoStreamManager)](#streamcamera---live-stream-camera-videostreammanager)
   - [5.6 VR and XR Subsystems](#56-vr-and-xr-subsystems)
+    - [VRFlightHUD.cs - Diegetic VR FPV Flight Goggles OSD](#vrflighthudcs---diegetic-vr-fpv-flight-goggles-osd)
+    - [VRComfortVignette.cs - Dynamic Peripheral Comfort Tunneling](#vrcomfortvignettecs---dynamic-peripheral-comfort-tunneling)
     - [VRMissionBriefing.cs - Universal VR Pre-Flight Briefing](#vrmissionbriefingcs---universal-vr-pre-flight-briefing)
     - [VRHapticFeedback.cs - Universal Tactile Feedback](#vrhapticfeedbackcs---universal-tactile-feedback)
     - [VRScreenFader.cs - Persistent VR Screen Fader](#vrscreenfadercs---persistent-vr-screen-fader)
@@ -108,7 +112,7 @@
 
 **DroneLabXR** is an enterprise-grade Virtual Reality serious game engineered for professional unmanned aerial vehicle (UAV) flight training. Built on Unity 6 and targeted specifically for the standalone Meta Quest 3S headset, the simulation immerses trainees across five progressive curriculum modules — ranging from fundamental manual flight aerodynamics to autonomous mission planning, theoretical aviation regulations, and multi-UAV swarm emergency coordination.
 
-The simulation interfaces directly with a dedicated backend learning analytics infrastructure (`dlxrapitest` at `100.111.91.101`). Learning events are recorded as standardized **Experience API (xAPI 1.0.3)** statements, flight telemetry is streamed via low-latency WebSockets with sub-millisecond round-trip time (RTT) tracking, first-person video is broadcasted via WebRTC WHIP, and bidirectional text communications operate through Socket.IO — providing instructors with live observation, telemetry analysis, and remote grading through a companion web dashboard.
+The simulation interfaces directly with a dedicated backend learning analytics infrastructure (`dlxrapitest` configured via `NetworkConfig.HOST`, default `172.28.22.189`). Learning events are recorded as standardized **Experience API (xAPI 1.0.3)** statements, flight telemetry is streamed via low-latency WebSockets with sub-millisecond round-trip time (RTT) tracking, first-person video is broadcasted via WebRTC WHIP, and bidirectional text communications operate through Socket.IO — providing instructors with live observation, telemetry analysis, and remote grading through a companion web dashboard.
 
 ### Key Features
 
@@ -150,7 +154,7 @@ graph TB
         end
     end
 
-    subgraph Server["Dedicated Backend Host (dlxrapitest: 100.111.91.101)"]
+    subgraph Server["Dedicated Backend Host (NetworkConfig.HOST: 172.28.22.189)"]
         API["FastAPI REST & Sessions (:18000)"]
         WS_TEL["WebSocket Telemetry & RTT Ping (:18000)"]
         LRS["xAPI Statement Sink (:18000)"]
@@ -246,11 +250,40 @@ graph LR
 
 ## 5. Core Systems
 
-### 5.1 Game Manager
+### 5.1 Mission Base & Game Manager
 
-**Script:** `GameManager.cs` · **Pattern:** Per-Scene Singleton
+#### MissionBase.cs — Unified Mission Lifecycle Pattern
 
-The `GameManager` manages scoring, grading, and mission lifecycle in scenes that do not require specialized mission coordinators (such as Mission 1). It does not persist across scenes via `DontDestroyOnLoad` — each scene instantiates its own dedicated instance.
+**Script:** `MissionBase.cs` · **Pattern:** Template Method Pattern · **Interface:** `ITelemetryProvider`
+
+All 5 curriculum missions inherit from `MissionBase`, enforcing an invariant execution structure across training modules while allowing concrete mission classes to override specific primitive hooks (`OnMissionStarted`, `CalculateFinalGrade`, `CalculateAbortGrade`, `OnMissionFinished`, `OnMissionAborted`):
+
+```mermaid
+graph TD
+    INIT[Scene Loaded / Awake] --> ENFORCE_FPS[Lock 90 FPS Refresh on Quest 3S]
+    ENFORCE_FPS --> START[StartMission: Record missionStartTime & Publish Event]
+    START --> RUN[Mission Execution & VR Headset Polling]
+    RUN -->|B Button / Esc / Gamepad East| ABORT[ExitMission: CalculateAbortGrade]
+    RUN -->|Objectives Reached / Complete| FINISH[FinishMission: CalculateFinalGrade]
+    ABORT --> SUBMIT[SubmitGradeAndExit via ServiceLocator]
+    FINISH --> SUBMIT
+    SUBMIT --> FADE[VRScreenFader FadeOut & Return to Menu]
+```
+
+- **Universal VR Abort System:** Constantly monitors Right-Hand VR Controller 'B' button (via pre-allocated buffer), Gamepad East, and Keyboard Escape/B. Dismisses the session and safely returns to the Main Menu with partial credit without stalling the headset.
+- **Service Locator Integration:** Dispatches grades through `ServiceLocator.TryGet<ISessionService>()` (or `SessionManager`), decoupling mission logic from backend networking.
+- **Inherited Concrete Modules:**
+  - Mission 1: `GameManager.cs` (`: MissionBase`)
+  - Mission 2: `FollowMissionManager.cs` (`: MissionBase`)
+  - Mission 3: `AutonomousFlightController.cs` (`: MissionBase`)
+  - Mission 4: `QuizManager.cs` (`: MissionBase`)
+  - Mission 5: `SwarmManager.cs` (`: MissionBase`)
+
+#### GameManager.cs — Mission 1 Coordinator
+
+**Script:** `GameManager.cs` · **Inherits:** `MissionBase` · **Pattern:** Per-Scene Singleton
+
+Manages scoring, ring/hover checkpoints, and time penalties for Mission 1 (Basic Flight Training):
 
 | Field / Method | Type / Signature | Description |
 | :--- | :--- | :--- |
@@ -259,14 +292,12 @@ The `GameManager` manages scoring, grading, and mission lifecycle in scenes that
 | `targetTimeInSeconds` | `float` (default: 60.0) | Standard completion time before time penalties apply |
 | `penaltyPerSecondOver` | `float` (default: 0.5) | Grade points deducted per second spent beyond target time |
 | `StartMissionTimer()` | `void` | Resets `missionStartTime` to the exact moment the briefing card is dismissed |
-| `AddPoint()` | `void` | Increments score, updating HUD and triggering `LevelComplete()` when `currentScore >= maxScore` |
-| `CalculateGrade()` | `float` | Evaluates final grade using score ratio and linear time penalties |
-| `LevelComplete()` | `void` | Triggers success haptics, updates HUD, and calls `SessionManager.EndSessionAndSubmitGrade` |
-| `ExitMission()` | `void` | Handles premature aborts via controller 'B' button or Escape, submitting partial credit |
+| `AddPoint()` | `void` | Increments score, updating HUD and calling `FinishMission()` when complete |
+| `CalculateFinalGrade()` | `float` | Overrides `MissionBase` hook using score ratio and linear time penalties |
 
 ```csharp
 // Exact Mission 1 grading calculation in GameManager.cs
-private float CalculateGrade()
+protected override float CalculateFinalGrade()
 {
     float timeTaken = Time.time - missionStartTime;
     float baseGrade = ((float)currentScore / maxScore) * 100f;
@@ -369,7 +400,9 @@ Constrains drone operations within safe geofenced training boundaries.
 
 ---
 
-### 5.4 Drone Engine Audio
+### 5.4 Drone Audio Systems
+
+#### DroneEngineAudio.cs — 3D Engine Acoustics
 
 **Script:** `DroneEngineAudio.cs`
 
@@ -381,6 +414,15 @@ $$\text{engineLoad} = \frac{\text{throttleFactor} \times 0.65 + \text{speedFacto
 - **Velocity Weight (0.35):** Scales with physical airspeed (`rb.linearVelocity.magnitude / 18.0`), sustaining high-speed flyby acoustics.
 - **Pitch & Volume Interpolation:** Pitch smoothly shifts between `idlePitch` (0.75) and `maxPitch` (1.95) at `pitchSmoothSpeed` (8.0). Volume shifts between `minVolume` (0.35) and `maxVolume` (0.85) at `volumeSmoothSpeed` (6.0).
 - **VR 3D Spatial Audio:** `spatialBlend = 1.0` (100% 3D spatialized), `spatialize = true`, Logarithmic rolloff ($1.5\text{m}$ min, $50\text{m}$ max distance), and realistic Doppler shift (`dopplerLevel = 1.0`). Loops continuously with realistic idle motor humming.
+
+#### DroneWindAudio.cs — Procedural Aerodynamic Wind Rush
+
+**Script:** `DroneWindAudio.cs`
+
+Synthesizes dynamic aerodynamic airflow and slipstream audio that scales seamlessly with forward flight velocity:
+- **Procedural DSP Mode (`OnAudioFilterRead`):** In the absence of an external audio file, generates real-time filtered white noise processed through a sweeping resonant biquad lowpass filter. Requires **zero MB** of external audio asset memory.
+- **Cutoff Sweep:** Sweeps dynamically from a deep gentle breeze ($180\text{ Hz}$) up to a high-speed slipstream roar ($2200\text{ Hz}$) based on airspeed ($1.5\text{ m/s}$ to $16.0\text{ m/s}$).
+- **VR Presence & Doppler:** Configured with `spatialBlend = 0.75` and `dopplerLevel = 0.5` to provide realistic acoustic head orientation in VR without overpowering flight engine hum.
 
 ---
 
@@ -410,6 +452,28 @@ A dedicated camera GameObject (`StreamCamera`) present in the training scenes us
 ---
 
 ### 5.6 VR and XR Subsystems
+
+#### VRFlightHUD.cs — Diegetic VR FPV Flight Goggles OSD
+
+**Script:** `VRFlightHUD.cs` · **Input:** Toggle via `'H'` or Gamepad D-pad Up
+
+Provides an authentic first-person flight instruments on-screen display (OSD) modeled after commercial DJI and Betaflight FPV goggles:
+- **Artificial Horizon & Pitch Ladder:** Real-time roll stabilization with a pitch ladder (`+15°` / `-15°`) showing immediate craft attitude.
+- **Flight Speedometer:** Displays real-time airspeed in both $\text{m/s}$ and $\text{km/h}$ derived from Rigidbody velocity.
+- **Ground Radar Altitude (AGL):** Employs downward raycasting to calculate true Above Ground Level height alongside absolute MSL altitude.
+- **360° Digital Compass Tape:** Displays cardinal direction (`N`, `NE`, `E`, etc.) and heading in degrees ($000^\circ - 359^\circ$).
+- **Throttle & Motor Load:** Instantaneous display of throttle stick input ($0 - 100\%$) and motor thrust load ratio.
+- **Flight Status & Mode:** Displays active control strategy (`VR TOUCH`, `GAMEPAD`, `KEYBOARD`) and arming safety status (`ARMED` / `DISARMED`).
+- **Zero-GC Pre-allocated Rendering:** Generates a lightweight WorldSpace Canvas attached directly to the VR camera. Utilizes reusable `StringBuilder` buffers to achieve **0 bytes** of heap allocation per frame.
+
+#### VRComfortVignette.cs — Dynamic Peripheral Comfort Tunneling
+
+**Script:** `VRComfortVignette.cs`
+
+An anti-simulator-sickness system providing real-time field-of-view tunneling during rapid flight maneuvers:
+- **Physiological Basis:** Constricts peripheral optical flow during high angular yaw rates ($> 0.4\text{ rad/s}$) and linear acceleration ($> 2.5\text{ m/s}$), preventing vestibular visual conflict while maintaining foveal clarity.
+- **Procedural Radial Vignette:** Generates a procedural radial gradient texture ($256 \times 256$) at runtime with smoothstep edge falloff, requiring zero external texture assets.
+- **Smooth Easing:** Interpolates alpha transparency using exponential smoothing to eliminate abrupt visual popping.
 
 #### VRMissionBriefing.cs - Universal VR Pre-Flight Briefing
 
@@ -490,7 +554,7 @@ Manages trainee navigation across all curriculum modules.
 
 Provides standalone headset authentication and instructor bypass:
 - **1-Button Quick Login:** Pre-fills `defaultUsername = "student1"` and `defaultPassword = "Xr7-903bf3878e32d26c"` if inputs are left blank, enabling rapid lab testing.
-- **Server Configuration:** Pre-fills `serverIpInput` with `NetworkConfig.HOST` (`100.111.91.101`).
+- **Server Configuration:** Pre-fills `serverIpInput` with `NetworkConfig.HOST` (`172.28.22.189`).
 - **Input Detection:** Keyboard Enter/Space or Gamepad South/Start triggers login; Escape or VR 'B' button exits.
 
 ### Tactile 3D Button Systems
@@ -770,13 +834,28 @@ $$\text{Crash Penalty (Failure)} = 35.0\text{ pts (if ignored)}$$
 
 ## 8. Network Architecture
 
-### 8.1 Network Configuration
+### 8.1 Network Subsystem Singletons & Service Locator
 
-**Script:** `NetworkConfig.cs` — Centralized static configuration dedicated exclusively to the `dlxrapitest` host:
+All 5 network managers implement strongly-typed **Singletons** (`public static T Instance { get; private set; }`) with Unity lifecycle validation (`Awake` / `OnDestroy` guards), while simultaneously registering with the decoupled `ServiceLocator` (`Assets/Scripts/Core/Services/ServiceLocator.cs`):
+
+| Subsystem | Singleton Accessor | Service Locator Interface | Scope / Persistence |
+| :--- | :--- | :--- | :--- |
+| **Authentication** | `AuthManager.Instance` | `IAuthService` | Global / Session Persistent (`DontDestroyOnLoad`) |
+| **Session Control** | `SessionManager.Instance` | `ISessionService` | Per-Mission Training Session Lifecycle |
+| **Video Streaming** | `VideoStreamManager.Instance` | `VideoStreamManager` | Active WebRTC WHIP / MediaMTX Stream |
+| **Flight Telemetry**| `TelemetryManager.Instance` | `TelemetryManager` | High-Rate WebSocket Telemetry Dispatcher |
+| **Wrist Chat** | `ChatManager.Instance` | `ChatManager` | Socket.IO v4 Trainee-Instructor Comms |
+
+---
+
+### 8.2 Network Configuration
+
+**Script:** `NetworkConfig.cs` — Centralized static configuration for the backend host. All services (FastAPI REST API, WebSocket Telemetry, Socket.IO Chat, MediaMTX WebRTC WHIP video, and Moodle) operate on this single unified host IP:
 
 | Parameter | Configuration Value | Protocol | Service Description |
 | :--- | :--- | :--- | :--- |
-| `HOST` | `100.111.91.101` | IP / Hostname | Dedicated server address (`dlxrapitest`) |
+| `HOST` | `172.28.22.189` | IP / Hostname | Unified server address (`dlxrapitest` on LAN, or `100.111.91.101` via VPN) |
+| `MEDIAMTX_HOST` | Aliased to `HOST` | IP / Hostname | Aliased to `HOST` for backward compatibility; all video ingestion routes to `HOST` |
 | `API_PORT` | `18000` | HTTP / REST | FastAPI backend for Authentication, Sessions, and xAPI |
 | `TELEMETRY_PORT` | `18000` | WebSocket | High-frequency telemetry ingestion & RTT ping tracking |
 | `CHAT_PORT` | `15000` | Socket.IO v4 | WebSocket text chat for instructor-trainee comms |
@@ -786,11 +865,11 @@ $$\text{Crash Penalty (Failure)} = 35.0\text{ pts (if ignored)}$$
 
 ---
 
-### 8.2 Authentication (AuthManager.cs)
+### 8.3 Authentication (AuthManager.cs)
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Endpoint** | `POST http://100.111.91.101:18000/auth/login` |
+| **Endpoint** | `POST http://{HOST}:18000/auth/login` |
 | **Headers** | `Content-Type: application/json` |
 | **Payload** | `{ "username": "student1", "password": "..." }` |
 | **Response** | `{ "access_token": "...", "token": "...", "user": { "id": "...", "email": "...", "display_name": "...", "username": "...", "role": "..." } }` |
@@ -799,7 +878,7 @@ $$\text{Crash Penalty (Failure)} = 35.0\text{ pts (if ignored)}$$
 
 ---
 
-### 8.3 Session Management (SessionManager.cs)
+### 8.4 Session Management (SessionManager.cs)
 
 #### Create Learning Session
 
@@ -807,7 +886,7 @@ Executed upon mission scene start (`SessionManager` automatically resolves `curr
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Endpoint** | `POST http://100.111.91.101:18000/api/sessions` |
+| **Endpoint** | `POST http://{HOST}:18000/api/sessions` |
 | **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
 | **Payload** | `{ "mission_id": 1, "client_info": { "app_version": "1.4.0", "device": "Quest 3S" }, "learner_id": "<email>", "user_id": "<user_id>" }` |
 | **Response** | `{ "id": "<session_uuid>" }` |
@@ -819,7 +898,7 @@ Executed upon mission finish, failure, restart, or abort:
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Endpoint** | `PATCH http://100.111.91.101:18000/api/sessions/{SessionId}` |
+| **Endpoint** | `PATCH http://{HOST}:18000/api/sessions/{SessionId}` |
 | **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
 | **Payload** | `{ "completed": true, "outcome": "completed", "score": 92.5 }` |
 | **Outcomes** | `"completed"` (goal achieved), `"failed"` (crashed/failed), `"aborted"` (restarted/exited) |
@@ -828,13 +907,13 @@ Executed upon mission finish, failure, restart, or abort:
 
 ---
 
-### 8.4 Real-Time Chat (ChatManager.cs)
+### 8.5 Real-Time Chat (ChatManager.cs)
 
 Operates via **Socket.IO v4** (`EngineIO.V4`) over WebSocket transport:
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Endpoint** | `http://100.111.91.101:15000` |
+| **Endpoint** | `http://{HOST}:15000` |
 | **Handshake Auth** | `options.Auth = { "token": AuthManager.AccessToken }` |
 | **Room Join** | `await client.EmitAsync("join", { "room": RoomKey, "token": AccessToken })` |
 | **Incoming Event** | `client.On("message", ...)` parses `msg`, `text`, or `message` fields |
@@ -845,13 +924,13 @@ Operates via **Socket.IO v4** (`EngineIO.V4`) over WebSocket transport:
 
 ---
 
-### 8.5 Video Streaming via WebRTC WHIP (VideoStreamManager.cs)
+### 8.6 Video Streaming via WebRTC WHIP (VideoStreamManager.cs)
 
-Publishes real-time drone video to MediaMTX using the **WebRTC-HTTP Ingestion Protocol (WHIP)**:
+Publishes real-time drone video to MediaMTX running on the unified host using the **WebRTC-HTTP Ingestion Protocol (WHIP)**:
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Ingest Endpoint** | `POST http://100.111.91.101:18889/{RoomKey}/whip` |
+| **Ingest Endpoint** | `POST http://{HOST}:18889/{RoomKey}/whip` |
 | **Headers** | `Content-Type: application/sdp` |
 | **Media Transport** | RTP over UDP port `18189` |
 | **Resolution** | `Res720p` ($1280 \times 720$) or `Res540p` ($960 \times 540$) |
@@ -887,7 +966,7 @@ All training events emit **xAPI 1.0.3** statements to the FastAPI LRS sink:
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Endpoint** | `POST http://100.111.91.101:18000/xapi/statements` |
+| **Endpoint** | `POST http://{HOST}:18000/xapi/statements` |
 | **Headers** | `Content-Type: application/json`, `Authorization: Bearer <AccessToken>` |
 | **Retry Policy** | 10-second timeout; automatic retry after 2 seconds upon connection failure |
 
@@ -956,7 +1035,7 @@ All verbs adhere strictly to the ADL standard:
 ### WebSocket Connection and Protocol
 
 Telemetry streams over dedicated WebSockets using native .NET `ClientWebSocket`:
-- **Endpoint:** `ws://100.111.91.101:18000/ws/telemetry?session_id={SessionId}&token={AccessToken}`
+- **Endpoint:** `ws://{HOST}:18000/ws/telemetry?session_id={SessionId}&token={AccessToken}`
 - Connects asynchronously on session initialization, terminating cleanly on mission end.
 
 ### Sub-Millisecond Background RTT Ping/Pong Loop (KPI1)
@@ -1104,7 +1183,7 @@ Assets/Scripts/
 
 ### API Endpoint and Service Port Reference
 
-All services operate on the `dlxrapitest` server (`100.111.91.101`):
+All services operate on the unified server host (`NetworkConfig.HOST`, default `172.28.22.189`):
 
 | Endpoint URL / Path | Port | Protocol | Method / Event | Function | Authorization |
 | :--- | :--- | :--- | :--- | :--- | :--- |

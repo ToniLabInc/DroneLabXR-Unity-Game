@@ -1,35 +1,66 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// Holographic mini-map tactical planner for Mission 3 autonomous route construction.
+/// Projects real-world coordinates onto an interactive tabletop map table, translates VR raycast
+/// clicks into scaled real-world waypoints, and updates altitude and speed parameters.
+/// </summary>
 public class MapPlanner : MonoBehaviour
 {
     [Header("Map Settings")]
+    /// <summary>Center origin Transform of the miniature holographic map table.</summary>
     public Transform miniMapCenter;
+
+    /// <summary>Center origin Transform of the 1:1 scale real-world city environment.</summary>
     public Transform realWorldCenter;
+
+    /// <summary>Scale factor mapping miniature table units to real-world meters (e.g. 100x).</summary>
     public float scaleMultiplier = 100f;
 
     [Header("Flight Settings")]
+    /// <summary>Cruise flight altitude (meters) assigned to placed waypoints.</summary>
     [Tooltip("How high in meters the drone should fly")]
     public float flightAltitude = 5f;
     
+    /// <summary>Cruise transit flight speed (m/s) assigned to the drone controller.</summary>
     [Tooltip("How fast in m/s the drone should fly")]
     public float flightSpeed = 5f;
 
     [Header("Prefabs & Links")]
+    /// <summary>Miniature pin marker prefab instantiated on the holographic map.</summary>
     public GameObject miniWaypointPrefab;
+
+    /// <summary>Full-scale 3D waypoint sphere prefab instantiated in the real-world airspace.</summary>
     public GameObject realWaypointPrefab;
+
+    /// <summary>Autonomous flight controller component receiving the waypoint sequence.</summary>
     public AutonomousFlightController droneBrain;
+
+    /// <summary>Ghost holographic preview marker shown under the VR laser pointer.</summary>
     public GameObject ghostMarkerPrefab;
 
     [Header("Start/Finish Auto-Markers")]
+    /// <summary>Real-world drone transform tracked as the starting waypoint.</summary>
     public Transform realDrone; // Drag the real drone here
+
+    /// <summary>Real-world final inspection target zone transform.</summary>
     public Transform realFinalZone; // Drag your invisible FinalScanZone cube here
+
+    /// <summary>Mini-map pin prefab representing the takeoff pad.</summary>
     public GameObject startMarkerPrefab; // E.g., a green glowing cube
+
+    /// <summary>Mini-map pin prefab representing the finish/final inspection target.</summary>
     public GameObject finishMarkerPrefab; // E.g., a red/checkered glowing cube
 
     [Header("Input")]
+    /// <summary>VR controller trigger action reference for placing waypoints.</summary>
     public InputActionReference triggerButton;
+
+    /// <summary>VR controller menu action reference.</summary>
     public InputActionReference menuButton;
+
+    /// <summary>Transform representing the VR hand pointer or controller raycast origin.</summary>
     public Transform laserOrigin;
 
     private float lastClickTime = 0f;
@@ -193,10 +224,14 @@ public class MapPlanner : MonoBehaviour
         VRHapticFeedback.Click();
         Debug.Log("B Button Pressed! Aborting Mission 3...");
         Time.timeScale = 1f;
-        // In Mission 3, if they quit early, we submit grade 0 or return to menu
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(0f, "aborted");
-        else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+        if (ServiceLocator.TryGet<ISessionService>(out var session))
+        {
+            session.EndSessionAndSubmitGrade(0f, "aborted");
+        }
+        else
+        {
+            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+        }
     }
 
     private void OnMapClicked(InputAction.CallbackContext context)
@@ -289,6 +324,9 @@ public class MapPlanner : MonoBehaviour
         return marker;
     }
 
+    /// <summary>
+    /// Destroys all miniature waypoint marker GameObjects placed on the mini-map table.
+    /// </summary>
     public void ClearMiniWaypoints()
     {
         foreach (GameObject wp in activeMiniWaypoints)
@@ -301,18 +339,21 @@ public class MapPlanner : MonoBehaviour
         activeMiniWaypoints.Clear();
     }
 
+    /// <summary>Increases target cruise flight altitude by 1 meter (clamped to 20m max).</summary>
     public void IncreaseAltitude()
     {
         flightAltitude = Mathf.Clamp(flightAltitude + 1f, 1f, 20f);
         Debug.Log($"[MapPlanner] Flight altitude increased to {flightAltitude} meters.");
     }
 
+    /// <summary>Decreases target cruise flight altitude by 1 meter (clamped to 1m min).</summary>
     public void DecreaseAltitude()
     {
         flightAltitude = Mathf.Clamp(flightAltitude - 1f, 1f, 20f);
         Debug.Log($"[MapPlanner] Flight altitude decreased to {flightAltitude} meters.");
     }
 
+    /// <summary>Increases autonomous transit speed by 1 m/s (clamped to 20 m/s max).</summary>
     public void IncreaseSpeed()
     {
         flightSpeed = Mathf.Clamp(flightSpeed + 1f, 1f, 20f);
@@ -320,6 +361,7 @@ public class MapPlanner : MonoBehaviour
         Debug.Log($"[MapPlanner] Flight speed increased to {flightSpeed} m/s.");
     }
 
+    /// <summary>Decreases autonomous transit speed by 1 m/s (clamped to 1 m/s min).</summary>
     public void DecreaseSpeed()
     {
         flightSpeed = Mathf.Clamp(flightSpeed - 1f, 1f, 20f);

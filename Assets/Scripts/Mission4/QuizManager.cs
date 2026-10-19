@@ -4,16 +4,32 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-public class QuizManager : MonoBehaviour
+/// <summary>
+/// Mission 4 (Aviation Theory &amp; Regulations Assessment) interactive quiz manager.
+/// Loads curriculum question banks from JSON Resources, randomizes questions and distractor choices,
+/// presents multiple choice questions with graphical diagrams, evaluates answers, emits xAPI statements,
+/// and calculates final grades.
+/// </summary>
+public class QuizManager : MissionBase
 {
     [Header("UI Elements")]
+    /// <summary>UI image component displaying question-related aviation diagrams or charts.</summary>
     public Image graphImage;
+
+    /// <summary>UI text element presenting the question stem and scenario prompt.</summary>
     public TextMeshProUGUI questionText;
     
     [Header("Answer Buttons")]
+    /// <summary>Multiple choice Button for Option A.</summary>
     public Button buttonA;
+
+    /// <summary>Multiple choice Button for Option B.</summary>
     public Button buttonB;
+
+    /// <summary>Multiple choice Button for Option C.</summary>
     public Button buttonC;
+
+    /// <summary>Multiple choice Button for Option D.</summary>
     public Button buttonD;
 
     private TextMeshProUGUI textA;
@@ -22,10 +38,14 @@ public class QuizManager : MonoBehaviour
     private TextMeshProUGUI textD;
     
     [Header("Settings")]
+    /// <summary>Number of randomly selected questions presented per quiz session.</summary>
     public int questionsPerSession = 5;
     
     [Header("Audio (Optional)")]
+    /// <summary>Chime audio clip played on selecting the correct answer.</summary>
     public AudioClip correctSound;
+
+    /// <summary>Buzzer audio clip played on selecting an incorrect answer.</summary>
     public AudioClip wrongSound;
     private AudioSource audioSource;
 
@@ -38,12 +58,16 @@ public class QuizManager : MonoBehaviour
     private Color correctColor = Color.green;
     private Color wrongColor = Color.red;
 
-    // Exit Button Logic
-    private List<UnityEngine.XR.InputDevice> cachedDevices = new List<UnityEngine.XR.InputDevice>();
-    private bool _isBButtonPressed = false;
-
-    void Start()
+    protected override void Awake()
     {
+        base.Awake();
+        missionId = 4;
+    }
+
+    protected override void Start()
+    {
+        base.Start();
+
         // Cache the text components from the buttons
         textA = buttonA.GetComponentInChildren<TextMeshProUGUI>();
         textB = buttonB.GetComponentInChildren<TextMeshProUGUI>();
@@ -59,6 +83,7 @@ public class QuizManager : MonoBehaviour
         buttonD.onClick.AddListener(() => OnAnswerSelected("D", buttonD));
 
         LoadQuizData();
+        StartMission();
     }
 
     private void LoadQuizData()
@@ -180,28 +205,8 @@ public class QuizManager : MonoBehaviour
         buttonC.gameObject.SetActive(false);
         buttonD.gameObject.SetActive(false);
 
-        // Calculate percentage (0 to 100)
-        float finalGrade = ((float)score / activeQuestions.Count) * 100f;
-
-        if (finalGrade >= 50f)
-        {
-            VRHapticFeedback.Success();
-        }
-        else
-        {
-            VRHapticFeedback.Warning();
-        }
-
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null)
-        {
-            session.EndSessionAndSubmitGrade(finalGrade, "completed");
-        }
-        else
-        {
-            Debug.LogWarning("No SessionManager found. Returning to Menu.");
-            VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
-        }
+        float finalGrade = CalculateFinalGrade();
+        FinishMission(finalGrade >= 50f ? "completed" : "failed");
     }
 
     // Standard Fisher-Yates shuffle
@@ -216,66 +221,56 @@ public class QuizManager : MonoBehaviour
         }
     }
 
-    private void Update()
+    protected override void Update()
     {
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        var gp = UnityEngine.InputSystem.Gamepad.current;
-
-        // 1. Exit Check on 'B' (Keyboard B / Escape, Gamepad B / buttonEast)
-        bool exitRequested = false;
-        if (kb != null && (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
-            exitRequested = true;
-
-        if (gp != null && gp.buttonEast.wasPressedThisFrame)
-            exitRequested = true;
-
-        // True VR Controller Exit (Right Hand 'B' Button)
-        cachedDevices.Clear();
-        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, cachedDevices);
-        
-        if (cachedDevices.Count > 0)
-        {
-            if (cachedDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
-            {
-                if (!_isBButtonPressed)
-                {
-                    _isBButtonPressed = true;
-                    exitRequested = true;
-                }
-            }
-            else
-            {
-                _isBButtonPressed = false;
-            }
-        }
-
-        if (exitRequested)
-        {
-            UI_ExitMission();
-            return;
-        }
+        base.Update();
     }
 
+    protected override void OnMissionStarted()
+    {
+        Debug.Log("[QuizManager] Mission 4 (Theory Quiz) started.");
+    }
+
+    protected override float CalculateFinalGrade()
+    {
+        int total = activeQuestions.Count > 0 ? activeQuestions.Count : 1;
+        return ((float)score / total) * 100f;
+    }
+
+    protected override float CalculateAbortGrade()
+    {
+        int total = activeQuestions.Count > 0 ? activeQuestions.Count : 1;
+        return ((float)score / total) * 100f;
+    }
+
+    protected override void OnMissionAborted()
+    {
+        if (questionText != null) questionText.text = "Aborting Quiz...\nSaving Progress...";
+        if (buttonA != null) buttonA.gameObject.SetActive(false);
+        if (buttonB != null) buttonB.gameObject.SetActive(false);
+        if (buttonC != null) buttonC.gameObject.SetActive(false);
+        if (buttonD != null) buttonD.gameObject.SetActive(false);
+        isTransitioning = true;
+    }
+
+    /// <summary>
+    /// UI button hook to trigger early mission exit and submit partial quiz progress.
+    /// </summary>
     public void UI_ExitMission()
     {
-        Debug.Log("Aborting Mission 4...");
-        questionText.text = "Aborting Quiz...\nSaving Progress...";
-        
-        // Prevent further answering
-        buttonA.gameObject.SetActive(false);
-        buttonB.gameObject.SetActive(false);
-        buttonC.gameObject.SetActive(false);
-        buttonD.gameObject.SetActive(false);
-        isTransitioning = true;
+        ExitMission();
+    }
 
-        float partialGrade = 0f;
-        if (activeQuestions.Count > 0)
-        {
-            partialGrade = ((float)score / activeQuestions.Count) * 100f;
-        }
-
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(partialGrade, "aborted");
-        else VRScreenFader.FadeOutAndLoadScene("Menu", 0.4f);
+    /// <summary>
+    /// Provides Mission 4 learning telemetry data including quiz score and question indices.
+    /// </summary>
+    /// <returns>Key-value telemetry dictionary.</returns>
+    public override Dictionary<string, object> GetTelemetryData()
+    {
+        var data = base.GetTelemetryData();
+        data["quiz_score"] = score;
+        data["quiz_question_index"] = currentQuestionIndex;
+        data["quiz_total_questions"] = activeQuestions.Count;
+        return data;
     }
 }

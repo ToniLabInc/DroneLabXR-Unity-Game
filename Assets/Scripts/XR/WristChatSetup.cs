@@ -3,12 +3,15 @@ using TMPro;
 using UnityEngine.UI;
 
 /// <summary>
-/// Attach to the XR Origin root (via any prefab variant).
-/// Automatically creates the wrist chat canvas on the Left Controller if one doesn't already exist.
-/// Also auto-wires the ChatManager's chatDisplay field so the chat system works in every mission.
+/// Automatically establishes and configures a wrist-mounted chat interface on the VR player's left controller.
+/// Attaches to the XR Origin root and dynamically instantiates a world-space UI canvas on the Left Controller
+/// hierarchy if one does not already exist, automatically wiring it to <see cref="ChatManager"/>.
 /// </summary>
 public class WristChatSetup : MonoBehaviour
 {
+    /// <summary>
+    /// Unity Start callback. Finds the Left Controller, generates the wrist canvas UI, and binds the chat display.
+    /// </summary>
     private void Start()
     {
         // Check if Canvas_WristChat already exists (e.g. in Variant Variant prefab)
@@ -83,16 +86,25 @@ public class WristChatSetup : MonoBehaviour
         Debug.Log("[WristChatSetup] Created wrist chat canvas on Left Controller.");
     }
 
+    /// <summary>
+    /// Locates the active <see cref="ChatManager"/> via the <see cref="ServiceLocator"/> and links the specified text component.
+    /// </summary>
+    /// <param name="chatDisplay">The TextMeshProUGUI element where incoming mission comms should render.</param>
     private void WireChatManager(TextMeshProUGUI chatDisplay)
     {
-        ChatManager chatManager = FindFirstObjectByType<ChatManager>();
-        if (chatManager != null && chatManager.chatDisplay == null)
+        if (ServiceLocator.TryGet<ChatManager>(out var chatManager) && chatManager.chatDisplay == null)
         {
             chatManager.chatDisplay = chatDisplay;
             Debug.Log("[WristChatSetup] Wired ChatManager.chatDisplay.");
         }
     }
 
+    /// <summary>
+    /// Recursively searches the transform hierarchy for a child GameObject by name.
+    /// </summary>
+    /// <param name="parent">Root transform to begin searching from.</param>
+    /// <param name="name">Target name of the child transform.</param>
+    /// <returns>The matching child <see cref="Transform"/>, or <c>null</c> if not found.</returns>
     private Transform FindDeepChild(Transform parent, string name)
     {
         foreach (Transform child in parent)

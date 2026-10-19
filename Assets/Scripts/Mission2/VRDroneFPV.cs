@@ -25,55 +25,80 @@ using UnityEngine.XR;
 /// </summary>
 public class VRDroneFPV : MonoBehaviour
 {
+    /// <summary>Camera vantage perspective in VR.</summary>
     public enum CameraPerspective
     {
+        /// <summary>First-person immersive cockpit vantage from drone top plate.</summary>
         FirstPersonFPV,
+        /// <summary>Third-person stabilized chase camera behind the drone.</summary>
         ThirdPersonChase
     }
 
     [Header("Perspective Mode")]
+    /// <summary>Current vantage perspective (FPV cockpit vs chase view).</summary>
     [Tooltip("Choose between 1st-person FPV or ultra-comfortable 3rd-person chase camera.")]
     public CameraPerspective perspective = CameraPerspective.FirstPersonFPV;
 
+    /// <summary>Allows pilot to toggle perspectives dynamically during flight (VR 'X' button or 'V' key).</summary>
     [Tooltip("Allow toggling perspective during flight using Left Controller Primary Button (X) or 'V' on keyboard.")]
     public bool allowPerspectiveToggle = true;
 
     [Header("Target")]
+    /// <summary>Transform of the drone to track (auto-detected if null).</summary>
     [Tooltip("The drone to follow. If left empty, it will auto-find the player drone.")]
     public Transform droneTransform;
 
     [Header("FPV Settings")]
+    /// <summary>Vertical height offset (meters) above the drone center for FPV view.</summary>
     [Tooltip("Height offset above the drone center for FPV view.")]
     public float heightOffset = 0.3f;
 
     [Header("3rd-Person Chase Settings")]
+    /// <summary>Distance (meters) behind the drone in 3rd-person chase mode.</summary>
     [Tooltip("Distance behind the drone in 3rd-person chase mode.")]
     public float chaseDistance = 2.8f;
+
+    /// <summary>Height (meters) above the drone in 3rd-person chase mode.</summary>
     [Tooltip("Height above the drone in 3rd-person chase mode.")]
     public float chaseHeight = 1.2f;
+
+    /// <summary>Interpolation smoothing rate for chase camera position tracking.</summary>
     [Tooltip("Smoothing speed for 3rd-person position tracking.")]
     public float chaseSmoothSpeed = 10f;
 
     [Header("Yaw Smoothing")]
+    /// <summary>Rate at which camera yaw tracks drone yaw (0 = instant sync, 8-12 = softened).</summary>
     [Tooltip("How fast the rig's yaw catches up to the drone's yaw. 0 = instant (no latency), 8-12 = dampening.")]
     [Range(0f, 20f)]
     public float yawSmoothSpeed = 0f;
 
     [Header("Comfort Settings (Dynamic Vignette)")]
+    /// <summary>If true, fades a dark radial vignette into peripheral vision during fast turns or accelerations.</summary>
     [Tooltip("If true, a soft dark vignette fades into peripheral vision during high speed and fast turns.")]
     public bool useVignette = true;
+
+    /// <summary>Peak opacity of the peripheral comfort vignette.</summary>
     [Range(0.2f, 1f)]
     public float maxVignetteIntensity = 0.75f;
+
+    /// <summary>Airspeed threshold (m/s) where dynamic vignette begins appearing.</summary>
     [Tooltip("Linear speed in m/s at which vignette starts appearing.")]
     public float vignetteSpeedThreshold = 2.5f;
+
+    /// <summary>Airspeed (m/s) where dynamic vignette reaches peak opacity.</summary>
     [Tooltip("Linear speed in m/s at which vignette reaches maximum intensity.")]
     public float vignetteSpeedMax = 9.0f;
+
+    /// <summary>Angular yaw rate (rad/s) where turn vignette begins appearing (~23 deg/s).</summary>
     [Tooltip("Angular yaw speed in rad/s at which vignette starts appearing (~23 deg/s).")]
     public float vignetteTurnThreshold = 0.4f;
+
+    /// <summary>Angular yaw rate (rad/s) where turn vignette reaches peak opacity (~100 deg/s).</summary>
     [Tooltip("Angular yaw speed in rad/s at which vignette reaches max (~100 deg/s).")]
     public float vignetteTurnMax = 1.8f;
 
     [Header("Comfort Settings (Visual Rest Frame)")]
+    /// <summary>Displays a subtle central reticle to serve as a visual anchor and reduce vestibular conflict.</summary>
     [Tooltip("Displays a subtle stationary reticle at the center of vision to act as an internal reference frame.")]
     public bool showComfortReticle = true;
 
@@ -128,8 +153,10 @@ public class VRDroneFPV : MonoBehaviour
     {
         if (droneTransform == null)
         {
-            DroneController dc = FindFirstObjectByType<DroneController>();
-            if (dc != null) droneTransform = dc.transform;
+            if (ServiceLocator.TryGet<DroneController>(out var dc))
+            {
+                droneTransform = dc.transform;
+            }
         }
 
         if (droneTransform == null)
@@ -228,6 +255,10 @@ public class VRDroneFPV : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Switches camera perspective between FPV cockpit view and 3rd-person chase view.
+    /// </summary>
+    /// <param name="newPerspective">Target perspective enum value.</param>
     public void SetPerspective(CameraPerspective newPerspective)
     {
         if (perspective == newPerspective) return;
@@ -238,6 +269,9 @@ public class VRDroneFPV : MonoBehaviour
         Debug.Log($"[VRDroneFPV] Perspective changed to: {perspective}");
     }
 
+    /// <summary>
+    /// Toggles seamlessly between FPV cockpit view and 3rd-person chase view.
+    /// </summary>
     public void TogglePerspective()
     {
         var next = (perspective == CameraPerspective.FirstPersonFPV)

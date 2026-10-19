@@ -2,23 +2,43 @@ using UnityEngine;
 using TMPro;
 using System.Collections;
 
+/// <summary>
+/// Precision hover checkpoint for Mission 1 flight qualification.
+/// Requires the pilot to fly inside the designated volume and sustain a steady hover
+/// for a specified dwell duration (<see cref="requiredHoverTime"/>).
+/// Uses world-space AABB bounding calculation to prevent VR physics clipping artifacts
+/// and features an optional vertical procedural sky beacon pillar for off-screen navigation.
+/// </summary>
 public class HoverCheckpoint : MonoBehaviour
 {
     [Header("Settings")]
+    /// <summary>Required continuous hover dwell duration (seconds) inside the zone.</summary>
     public float requiredHoverTime = 3f;
     private float currentTime = 0f;
     private bool isFinished = false; 
 
     [Header("Next Objective")]
+    /// <summary>Optional next checkpoint GameObject to activate upon clearing this hover objective.</summary>
     public GameObject nextCheckpoint;
 
     [Header("Sky Beacon (VR Navigation Pillar)")]
+    /// <summary>Enables a vertical procedural light pillar reaching into the sky for long-range VR visibility.</summary>
     [Tooltip("Enable high-visibility vertical light pillar reaching into the sky")]
     public bool enableSkyBeacon = true;
+
+    /// <summary>Height in meters of the vertical sky beacon light pillar.</summary>
     public float beaconHeight = 40f;
+
+    /// <summary>Base line thickness of the light pillar.</summary>
     public float beaconWidth = 0.5f;
+
+    /// <summary>Color tint and alpha of the sky beacon light pillar.</summary>
     public Color beaconColor = new Color(1f, 0.4f, 0.1f, 0.75f); // Vibrant Amber/Orange
+
+    /// <summary>If true, subtly modulates beacon width with a sine wave to attract peripheral VR vision.</summary>
     public bool pulseBeacon = true;
+
+    /// <summary>Optional custom prefab to use as the visual beacon instead of procedural line.</summary>
     public GameObject customBeaconObject;
 
     private GameObject activeBeaconObj;
@@ -26,11 +46,17 @@ public class HoverCheckpoint : MonoBehaviour
     private float baseWidth;
 
     [Header("Visuals & UI")]
+    /// <summary>Material applied to the checkpoint bounding box upon successful hover completion.</summary>
     public Material successMaterial; 
     private Renderer myRenderer;
     
+    /// <summary>HUD text element displaying live hover countdown timer.</summary>
     public TextMeshProUGUI timerText;
+
+    /// <summary>HUD text element displaying pilot instructions.</summary>
     public TextMeshProUGUI instructionText;
+
+    /// <summary>Custom instruction text shown when this checkpoint is active.</summary>
     public string customInstruction = "Fly into the red box!";
 
     void Start()
@@ -230,6 +256,7 @@ public class HoverCheckpoint : MonoBehaviour
         }
 
         VRHapticFeedback.Success();
+        MissionEventBus.PublishHoverCheckpointCompleted(gameObject.name);
 
         yield return new WaitForSeconds(0.5f);
 

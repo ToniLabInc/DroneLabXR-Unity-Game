@@ -3,57 +3,189 @@ using UnityEngine;
 using UnityEngine.Networking;
 using System.Text;
 using TMPro;
-using UnityEngine.SceneManagement; // REQUIRED for TextMeshPro
 
-public class AuthManager : MonoBehaviour
+/// <summary>
+/// Handles user authentication, token retrieval, and offline guest mode fallback.
+/// Implements <see cref="IAuthService"/> for decoupled service location.
+/// </summary>
+public class AuthManager : MonoBehaviour, IAuthService
 {
+    /// <summary>
+    /// Guard flag preventing overlapping concurrent login requests.
+    /// </summary>
     private bool isLoggingIn = false;
 
+    /// <summary>
+    /// Singleton instance accessor.
+    /// </summary>
+    public static AuthManager Instance { get; private set; }
+
+    /// <summary>
+    /// Current OAuth2/JWT access token returned by the server or assigned in guest mode.
+    /// </summary>
     public static string AccessToken { get; private set; }
+
+    /// <summary>
+    /// Unique user identifier string.
+    /// </summary>
     public static string UserId { get; private set; }
+
+    /// <summary>
+    /// Registered email address of the authenticated learner.
+    /// </summary>
     public static string LearnerEmail { get; private set; }
+
+    /// <summary>
+    /// Full display name of the authenticated user.
+    /// </summary>
     public static string DisplayName { get; private set; }
+
+    /// <summary>
+    /// System login username of the authenticated pilot.
+    /// </summary>
     public static string Username { get; private set; }
+
+    /// <summary>
+    /// Flag indicating whether the application is running in unauthenticated offline guest mode.
+    /// </summary>
     public static bool IsGuestMode { get; private set; } = false;
 
+    // IAuthService Implementation
+    /// <summary>
+    /// Active user ID string from <see cref="IAuthService"/>.
+    /// </summary>
+    public string CurrentUserId => UserId;
+
+    /// <summary>
+    /// Active JWT bearer token string from <see cref="IAuthService"/>.
+    /// </summary>
+    public string CurrentAccessToken => AccessToken;
+
+    /// <summary>
+    /// Indicates whether the active session is running in guest mode from <see cref="IAuthService"/>.
+    /// </summary>
+    public bool IsOfflineGuest => IsGuestMode;
+
+    /// <summary>
+    /// Explicit interface implementation to initialize offline guest mode.
+    /// </summary>
+    void IAuthService.SetOfflineGuestMode() => SetOfflineGuestMode();
+
+    /// <summary>
+    /// Initializes singleton instance.
+    /// </summary>
+    private void Awake()
+    {
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else if (Instance != this)
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    /// <summary>
+    /// Cleans up singleton instance on destroy.
+    /// </summary>
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    /// <summary>
+    /// Registers this service with the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnEnable()
+    {
+        ServiceLocator.Register<IAuthService>(this);
+        ServiceLocator.Register<AuthManager>(this);
+    }
+
+    /// <summary>
+    /// Unregisters this service from <see cref="ServiceLocator"/> upon deactivation.
+    /// </summary>
+    private void OnDisable()
+    {
+        ServiceLocator.Unregister<IAuthService>();
+        ServiceLocator.Unregister<AuthManager>();
+    }
+
+    /// <summary>
+    /// UI text component displaying authentication feedback and status errors to the player.
+    /// </summary>
     [Header("UI Feedback")]
     [Tooltip("Drag your Text_LoginStatus here")]
     public TextMeshProUGUI statusText; 
 
+    /// <summary>
+    /// Default username used when quick login or development bypass is triggered.
+    /// </summary>
     [Header("Quick / Dev Login Credentials")]
     [Tooltip("Default username or email used when clicking Login without typing")]
     public string defaultUsername = "student1";
+
+    /// <summary>
+    /// Default password used when quick login or development bypass is triggered.
+    /// </summary>
     [Tooltip("Default password used when clicking Login without typing")]
     public string defaultPassword = "Xr7-903bf3878e32d26c"; 
 
     // --- JSON DATA STRUCTURES ---
+    /// <summary>
+    /// Serialized JSON payload transmitted to the login endpoint.
+    /// </summary>
     [System.Serializable]
     private class LoginPayload
     {
+        /// <summary>User login name.</summary>
         public string username; // Moodle username or email
+        /// <summary>User email address.</summary>
         public string email;
+        /// <summary>Plaintext password string.</summary>
         public string password;
     }
 
+    /// <summary>
+    /// Serialized JSON representation of user identity returned in the login response.
+    /// </summary>
     [System.Serializable]
     private class UserData
     {
+        /// <summary>Unique user GUID or database ID.</summary>
         public string id;
+        /// <summary>User registered email.</summary>
         public string email;
+        /// <summary>User human-readable display name.</summary>
         public string display_name;
+        /// <summary>User system handle.</summary>
         public string username;
+        /// <summary>User system role.</summary>
         public string role;
     }
 
+    /// <summary>
+    /// Serialized JSON envelope for server authentication responses.
+    /// </summary>
     [System.Serializable]
     private class LoginResponse
     {
+        /// <summary>JWT bearer access token.</summary>
         public string access_token;
+        /// <summary>Legacy token alias.</summary>
         public string token;
+        /// <summary>User identity payload.</summary>
         public UserData user;
     }
 
     // --- THE LOGIN FUNCTION ---
+    /// <summary>
+    /// Initiates an asynchronous login request with provided user credentials.
+    /// Falls back to defaults if inputs are empty or placeholder strings.
+    /// </summary>
+    /// <param name="emailInput">Username or email provided by the player.</param>
+    /// <param name="passwordInput">Password provided by the player.</param>
     public void LoginUser(string emailInput, string passwordInput)
     {
         // Guard against empty or placeholder text
@@ -77,6 +209,12 @@ public class AuthManager : MonoBehaviour
         StartCoroutine(SendLoginRequest(emailInput, passwordInput));
     }
 
+    /// <summary>
+    /// Coroutine dispatching HTTP POST login credentials to the FastAPI backend and handling the JSON response.
+    /// </summary>
+    /// <param name="usernameOrEmail">User credentials username or email.</param>
+    /// <param name="password">User credentials password.</param>
+    /// <returns>IEnumerator for coroutine sequencing.</returns>
     private IEnumerator SendLoginRequest(string usernameOrEmail, string password)
     {
         isLoggingIn = true;
@@ -172,7 +310,11 @@ public class AuthManager : MonoBehaviour
         isLoggingIn = false;
     }
 
-    // A handy helper function to change the text and color at the same time
+    /// <summary>
+    /// Displays a colored message banner to the user on the login panel UI.
+    /// </summary>
+    /// <param name="message">Status message to display.</param>
+    /// <param name="textColor">Color of the text.</param>
     private void ShowStatusMessage(string message, Color textColor)
     {
         if (statusText != null)
@@ -186,6 +328,9 @@ public class AuthManager : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// Development shortcut login using preconfigured default test credentials.
+    /// </summary>
     public void DevLogin()
     {
         StartCoroutine(SendLoginRequest(defaultUsername, defaultPassword));

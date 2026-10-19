@@ -65,6 +65,12 @@ MonoBehaviour:
   inputDeadzone: 0.2
   leftThumbstick: {fileID: 0}
   rightThumbstick: {fileID: 0}
+  enableThrottleRumble: 1
+  minRumbleIntensity: 0.05
+  maxRumbleIntensity: 0.18
+  enableFlightHUD: 1
+  enableWindAudio: 1
+  enableComfortVignette: 1
   currentYRotation: 0
   isFlightEnabled: 1
 --- !u!114 &3773130265339625181

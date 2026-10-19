@@ -1,26 +1,73 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// Manages the VR world-space control panel UI for Mission 5 (Swarm Operations).
+/// Handles mutual sector selection buttons, swarm launch authorization, and emergency recall alerts.
+/// </summary>
 public class SwarmUIController : MonoBehaviour
 {
+    /// <summary>
+    /// Reference to the central SwarmManager orchestrator.
+    /// </summary>
     public SwarmManager swarmManager;
 
+    /// <summary>
+    /// Button used to trigger synchronized swarm launch once all sectors are assigned.
+    /// </summary>
     [Header("UI Elements")]
     public Button launchSwarmButton;
+
+    /// <summary>
+    /// Emergency Return-To-Launch button displayed during battery crisis.
+    /// </summary>
     public Button drone2RTLButton;
     
+    /// <summary>
+    /// Button image components for Drone 1 sector selection (A, B, C).
+    /// </summary>
     [Header("Sector Buttons (A, B, C)")]
     public Image[] drone1Buttons; // Drag the 3 button Image components here
+
+    /// <summary>
+    /// Button image components for Drone 2 sector selection (A, B, C).
+    /// </summary>
     public Image[] drone2Buttons;
+
+    /// <summary>
+    /// Button image components for Drone 3 sector selection (A, B, C).
+    /// </summary>
     public Image[] drone3Buttons;
+
+    /// <summary>
+    /// Color applied to unselected sector buttons (default light grey).
+    /// </summary>
     public Color unselectedColor = new Color(0.8f, 0.8f, 0.8f, 1f); // Grey
+
+    /// <summary>
+    /// Color applied to active sector selection buttons (default green).
+    /// </summary>
     public Color selectedColor = new Color(0f, 0.8f, 0f, 1f); // Green
 
+    /// <summary>
+    /// Fullscreen or panel warning overlay tint displayed during emergency.
+    /// </summary>
     [Header("Emergency Feedback")]
     public Image warningOverlay;
+
+    /// <summary>
+    /// Tint color for emergency warning visual indicators.
+    /// </summary>
     public Color warningColor = new Color(1f, 0f, 0f, 0.3f);
+
+    /// <summary>
+    /// TextMeshPro display for emergency warning instructions and status banners.
+    /// </summary>
     public TMPro.TextMeshProUGUI emergencyText;
 
+    /// <summary>
+    /// Subscribes to SwarmManager events and initializes UI button listeners and color states.
+    /// </summary>
     private void OnEnable()
     {
         if (swarmManager != null)
@@ -55,6 +102,9 @@ public class SwarmUIController : MonoBehaviour
         ResetAllButtonColors();
     }
 
+    /// <summary>
+    /// Unsubscribes from SwarmManager events when disabled or destroyed.
+    /// </summary>
     private void OnDisable()
     {
         if (swarmManager != null)
@@ -68,8 +118,14 @@ public class SwarmUIController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// State tracking flag to debounce the VR controller 'B' button press.
+    /// </summary>
     private bool _isBButtonPressed = false;
 
+    /// <summary>
+    /// Polls keyboard, gamepad, and XR controller inputs to allow quick exit back to Menu.
+    /// </summary>
     private void Update()
     {
         var kb = UnityEngine.InputSystem.Keyboard.current;
@@ -104,9 +160,14 @@ public class SwarmUIController : MonoBehaviour
         }
     }
 
-    // Cached to avoid GC allocation every frame
+    /// <summary>
+    /// Preallocated XR input device list to avoid garbage collection allocations every frame.
+    /// </summary>
     private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
 
+    /// <summary>
+    /// Resets all sector button highlight colors back to unselected grey.
+    /// </summary>
     private void ResetAllButtonColors()
     {
         for (int i = 0; i < 3; i++)
@@ -120,6 +181,10 @@ public class SwarmUIController : MonoBehaviour
     // --- SECTOR ASSIGNMENT BUTTON METHODS ---
     // Sector indices: 0 = A, 1 = B, 2 = C
 
+    /// <summary>
+    /// UI callback assigning Drone 1 to a specific target sector.
+    /// </summary>
+    /// <param name="sectorIndex">Sector index (0 = A, 1 = B, 2 = C).</param>
     public void UI_AssignDrone1ToSector(int sectorIndex)
     {
         VRHapticFeedback.Click();
@@ -127,6 +192,10 @@ public class SwarmUIController : MonoBehaviour
         swarmManager.AssignSectorToDrone(0, sectorIndex);
     }
 
+    /// <summary>
+    /// UI callback assigning Drone 2 to a specific target sector.
+    /// </summary>
+    /// <param name="sectorIndex">Sector index (0 = A, 1 = B, 2 = C).</param>
     public void UI_AssignDrone2ToSector(int sectorIndex)
     {
         VRHapticFeedback.Click();
@@ -134,6 +203,10 @@ public class SwarmUIController : MonoBehaviour
         swarmManager.AssignSectorToDrone(1, sectorIndex);
     }
 
+    /// <summary>
+    /// UI callback assigning Drone 3 to a specific target sector.
+    /// </summary>
+    /// <param name="sectorIndex">Sector index (0 = A, 1 = B, 2 = C).</param>
     public void UI_AssignDrone3ToSector(int sectorIndex)
     {
         VRHapticFeedback.Click();
@@ -141,6 +214,11 @@ public class SwarmUIController : MonoBehaviour
         swarmManager.AssignSectorToDrone(2, sectorIndex);
     }
 
+    /// <summary>
+    /// Highlights the selected button in a drone's sector row while resetting the others.
+    /// </summary>
+    /// <param name="buttonRow">Array of 3 sector button images.</param>
+    /// <param name="activeIndex">Index of the currently active button.</param>
     private void ColorButtonRow(Image[] buttonRow, int activeIndex)
     {
         if (buttonRow == null || buttonRow.Length != 3) return;
@@ -154,6 +232,11 @@ public class SwarmUIController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Resets the specified drone's sector button color to unselected grey when stripped.
+    /// </summary>
+    /// <param name="droneIndex">Index of the drone.</param>
+    /// <param name="sectorIndex">Index of the lost sector.</param>
     private void UncolorButton(int droneIndex, int sectorIndex)
     {
         Image[] row = null;
@@ -169,16 +252,25 @@ public class SwarmUIController : MonoBehaviour
 
     // --- MISSION CONTROL BUTTON METHODS ---
 
+    /// <summary>
+    /// Enables the launch swarm button once all drones have valid sector assignments.
+    /// </summary>
     private void EnableLaunchButton()
     {
         if (launchSwarmButton != null) launchSwarmButton.interactable = true;
     }
 
+    /// <summary>
+    /// Disables the launch swarm button if any drone lacks a sector assignment.
+    /// </summary>
     private void DisableLaunchButton()
     {
         if (launchSwarmButton != null) launchSwarmButton.interactable = false;
     }
 
+    /// <summary>
+    /// UI callback executing the synchronized launch sequence of the swarm.
+    /// </summary>
     public void UI_LaunchSwarm()
     {
         if (launchSwarmButton != null) launchSwarmButton.interactable = false;
@@ -186,6 +278,10 @@ public class SwarmUIController : MonoBehaviour
         swarmManager.LaunchSwarm();
     }
 
+    /// <summary>
+    /// Displays the critical emergency alert overlay and emergency RTL recall button.
+    /// </summary>
+    /// <param name="droneIndex">Index of the failing drone.</param>
     private void ShowEmergencyUI(int droneIndex)
     {
         if (droneIndex == swarmManager.emergencyDroneIndex && drone2RTLButton != null)
@@ -206,6 +302,9 @@ public class SwarmUIController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// UI callback triggering emergency Return-To-Launch for the distressed drone.
+    /// </summary>
     public void UI_TriggerEmergencyRTL()
     {
         VRHapticFeedback.Click();
@@ -216,6 +315,9 @@ public class SwarmUIController : MonoBehaviour
         swarmManager.TriggerRTL(swarmManager.emergencyDroneIndex);
     }
 
+    /// <summary>
+    /// Displays mission completion victory banner and disables emergency recall controls.
+    /// </summary>
     private void ShowMissionSuccess()
     {
         if (drone2RTLButton != null) drone2RTLButton.gameObject.SetActive(false);
@@ -232,6 +334,9 @@ public class SwarmUIController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Displays mission failure banner when a drone crashes due to battery exhaustion.
+    /// </summary>
     private void ShowMissionFailed()
     {
         if (drone2RTLButton != null) drone2RTLButton.gameObject.SetActive(false);
@@ -248,11 +353,13 @@ public class SwarmUIController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Exits Mission 5, submitting an aborted session grade if active and transitioning to the Menu scene.
+    /// </summary>
     public void UI_ExitMission()
     {
         Debug.Log("Exiting Mission 5...");
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null)
+        if (ServiceLocator.TryGet<ISessionService>(out var session))
         {
             session.EndSessionAndSubmitGrade(0f, "aborted");
         }

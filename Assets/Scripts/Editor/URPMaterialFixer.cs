@@ -1,9 +1,15 @@
 using UnityEngine;
 using UnityEditor;
-using System.IO;
 
+/// <summary>
+/// Unity Editor utility window/command that batch upgrades legacy materials to the Universal Render Pipeline (URP).
+/// </summary>
 public class URPMaterialFixer : EditorWindow
 {
+    /// <summary>
+    /// Scans the Polytope Studio assets folder for standard materials and converts their shaders
+    /// to <c>Universal Render Pipeline/Simple Lit</c> to resolve unrendered pink/magenta materials.
+    /// </summary>
     [MenuItem("Tools/Fix Pink Materials (URP)")]
     public static void FixMaterials()
     {

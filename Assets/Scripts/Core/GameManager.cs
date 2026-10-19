@@ -1,47 +1,49 @@
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
-using UnityEngine.InputSystem;
 using TMPro;
 
-public class GameManager : MonoBehaviour
+/// <summary>
+/// Mission 1 Manager (Basic Flight Training):
+/// Inherits from MissionBase (Template Method Pattern) for standardized lifecycle,
+/// timing, exit input handling, and grade submission.
+/// </summary>
+public class GameManager : MissionBase
 {
+    /// <summary>Singleton instance of the Mission 1 manager.</summary>
     public static GameManager instance;
 
     [Header("Score Settings")]
+    /// <summary>Current accumulated score (number of cleared checkpoint rings).</summary>
     public int currentScore = 0;
+
+    /// <summary>Maximum required score to complete the mission.</summary>
     public int maxScore = 10;
     
     [Header("Grading & Time Settings")]
+    /// <summary>Par time threshold (seconds) before overdue time penalties begin.</summary>
     [Tooltip("How many seconds they have before losing points")]
     public float targetTimeInSeconds = 60f; 
+
+    /// <summary>Percentage points deducted per second exceeded over par time.</summary>
     [Tooltip("How many percentage points they lose per extra second")]
     public float penaltyPerSecondOver = 0.5f; 
     
-    // This will secretly track how long they've been playing
-    private float missionStartTime;
-    
     [Header("UI Settings")]
+    /// <summary>HUD text display for pilot instructions, time, and grades.</summary>
     public TextMeshProUGUI instructionText;
     
-    [Header("Scene Settings")]
-    public string mainMenuSceneName = "Menu";
-    
-    [Header("Input Settings")]
-    public InputActionReference menuButton;
-    
-    void Awake()
+    protected override void Awake()
     {
+        base.Awake();
+        missionId = 1;
+
         if (instance == null) instance = this;
         else Destroy(gameObject);
-
-        // Lock to 90 FPS on Meta Quest 3S to minimize Median MTP latency
-        Application.targetFrameRate = 90;
     }
     
-    void Start()
+    protected override void Start()
     {
-        // Record the exact time the mission started
-        missionStartTime = Time.time;
+        base.Start();
         
         // Guard against division by zero in grade calculations
         if (maxScore <= 0)
@@ -49,6 +51,8 @@ public class GameManager : MonoBehaviour
             Debug.LogError("GameManager: maxScore must be greater than 0! Defaulting to 1.");
             maxScore = 1;
         }
+
+        StartMission();
     }
 
     /// <summary>
@@ -57,151 +61,81 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void StartMissionTimer()
     {
-        missionStartTime = Time.time;
+        StartMission();
         Debug.Log($"[GameManager] Mission timer started fresh at {missionStartTime:F2}s");
     }
 
+    /// <summary>
+    /// Displays a text message on the pilot's HUD text display.
+    /// </summary>
+    /// <param name="message">Instruction or feedback string to display.</param>
     public void ShowInstruction(string message)
     {
         if (instructionText != null) instructionText.text = message;
     }
 
+    /// <summary>
+    /// Increments score by 1 when a ring checkpoint is passed, publishing score changes and completing the mission if target reached.
+    /// </summary>
     public void AddPoint()
     {
         currentScore++;
         Debug.Log($"Score is now: {currentScore} / {maxScore}");
+        MissionEventBus.PublishScoreChanged(currentScore, maxScore);
 
         if (currentScore >= maxScore)
         {
-            LevelComplete();
+            FinishMission("completed");
         }
     }
 
-    private float CalculateGrade()
+    protected override void OnMissionStarted()
     {
-        float timeTaken = Time.time - missionStartTime;
+        Debug.Log("[GameManager] Mission 1 started: Fly through all rings!");
+    }
+
+    protected override float CalculateFinalGrade()
+    {
+        float timeTaken = MissionDuration;
         float baseGrade = ((float)currentScore / maxScore) * 100f;
         float secondsOver = Mathf.Max(0f, timeTaken - targetTimeInSeconds);
         float timePenalty = secondsOver * penaltyPerSecondOver;
         float finalGrade = Mathf.Clamp(baseGrade - timePenalty, 0f, 100f);
         
-        Debug.Log($"Time: {timeTaken}s. Base: {baseGrade}. Penalty: {timePenalty}. Final: {finalGrade}");
+        Debug.Log($"[GameManager] Time: {timeTaken:F1}s. Base: {baseGrade:F1}. Penalty: {timePenalty:F1}. Final: {finalGrade:F1}");
         return finalGrade;
     }
 
-    private void LevelComplete()
+    protected override float CalculateAbortGrade()
     {
-        float finalGrade = CalculateGrade();
-        float timeTaken = Time.time - missionStartTime;
-
-        VRHapticFeedback.Success();
-
-        ShowInstruction($"Mission Complete!\nTime: {timeTaken.ToString("F1")}s\nGrade: {finalGrade.ToString("F1")}%\nUploading...");
-
-        // Send it to the Session Manager using your modern Find command!
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        
-        if (session != null)
-        {
-            session.EndSessionAndSubmitGrade(finalGrade, "completed", () => VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f));
-        }
-        else
-        {
-            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
-        }
-    }
-    private System.Collections.Generic.List<UnityEngine.XR.InputDevice> cachedVRDevices = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
-    private bool _isVRBButtonPressed = false;
-
-    private void Update()
-    {
-        // Exit on 'B' button (Keyboard B/Esc, Gamepad B/buttonEast, VR Right Controller B)
-        var kb = Keyboard.current;
-        var gp = Gamepad.current;
-
-        bool exitRequested = false;
-
-        if (kb != null)
-        {
-            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
-                exitRequested = true;
-        }
-
-        if (gp != null && gp.buttonEast.wasPressedThisFrame)
-        {
-            exitRequested = true;
-        }
-
-        // VR Right Controller Secondary Button ('B')
-        cachedVRDevices.Clear();
-        UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
-            UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, 
-            cachedVRDevices);
-
-        if (cachedVRDevices.Count > 0)
-        {
-            if (cachedVRDevices[0].TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed) && isPressed)
-            {
-                if (!_isVRBButtonPressed)
-                {
-                    _isVRBButtonPressed = true;
-                    exitRequested = true;
-                }
-            }
-            else
-            {
-                _isVRBButtonPressed = false;
-            }
-        }
-
-        if (exitRequested)
-        {
-            ExitMission();
-        }
-    }
-    
-    private void OnEnable()
-    {
-        if (menuButton != null)
-        {
-            menuButton.action.Enable();
-            menuButton.action.performed += GoToMainMenu; 
-        }
+        // Even on early abort, apply the exact same time formula to partial score
+        return CalculateFinalGrade();
     }
 
-    private void OnDisable()
+    protected override void OnMissionFinished(string outcome, float grade)
     {
-        if (menuButton != null)
-        {
-            menuButton.action.Disable();
-            menuButton.action.performed -= GoToMainMenu; 
-        }
+        float timeTaken = MissionDuration;
+        ShowInstruction($"Mission Complete!\nTime: {timeTaken:F1}s\nGrade: {grade:F1}%\nUploading...");
     }
 
-    private void GoToMainMenu(InputAction.CallbackContext context)
+    protected override void OnMissionAborted()
     {
-        ExitMission();
-    }
-
-    public void ExitMission()
-    {
-        VRHapticFeedback.Click();
-        Debug.Log("B Button Pressed! Aborting Mission 1...");
-        Time.timeScale = 1f; 
         ShowInstruction("Aborting Mission...\nSaving current progress...");
-        
-        if (string.IsNullOrEmpty(AuthManager.UserId))
+    }
+
+    /// <summary>
+    /// Provides Mission 1 telemetry dictionary including currentScore and maxScore.
+    /// </summary>
+    /// <returns>Key-value telemetry dictionary.</returns>
+    public override Dictionary<string, object> GetTelemetryData()
+    {
+        return new Dictionary<string, object>
         {
-            Debug.LogError("CRITICAL: No User ID found. Did you skip the login screen?");
-            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
-            return;
-        }
-        
-        // Even if they quit early, we apply the exact same time formula to their partial score!
-        float finalGrade = CalculateGrade();
-        
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null) session.EndSessionAndSubmitGrade(finalGrade, "aborted", () => VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f));
-        else VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+            { "mission_id", missionId },
+            { "score", currentScore },
+            { "max_score", maxScore },
+            { "duration_seconds", MissionDuration },
+            { "is_active", isMissionActive }
+        };
     }
 }

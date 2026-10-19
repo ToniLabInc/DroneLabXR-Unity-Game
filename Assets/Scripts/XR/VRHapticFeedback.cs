@@ -8,10 +8,16 @@ using UnityEngine.XR;
 /// </summary>
 public static class VRHapticFeedback
 {
+    /// <summary>Cached left XR controller input devices.</summary>
     private static List<InputDevice> leftControllers = new List<InputDevice>();
+    /// <summary>Cached right XR controller input devices.</summary>
     private static List<InputDevice> rightControllers = new List<InputDevice>();
+    /// <summary>Timestamp in unscaled seconds of the last controller device query.</summary>
     private static float lastRefreshTime = -10f;
 
+    /// <summary>
+    /// Refreshes connected OpenXR controller device lists every 2 seconds if needed.
+    /// </summary>
     private static void RefreshDevicesIfNeeded()
     {
         if (Time.unscaledTime - lastRefreshTime > 2f)

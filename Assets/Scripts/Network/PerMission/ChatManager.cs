@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using TMPro;
 
@@ -8,20 +9,71 @@ using TMPro;
 using SocketIOClient;
 // using SocketIOClient.Newtonsoft.Json; // Uncomment if your specific version requires this
 
+/// <summary>
+/// Manages real-time bidirectional mission text communication using Socket.IO v4.
+/// Marshals background socket packets into a thread-safe queue for UI presentation on the VR wrist display.
+/// </summary>
 public class ChatManager : MonoBehaviour
 {
+    /// <summary>
+    /// Singleton instance accessor.
+    /// </summary>
+    public static ChatManager Instance { get; private set; }
+
+    /// <summary>
+    /// TextMeshPro UI component mounted to the player's VR wrist for displaying incoming and outgoing comms.
+    /// </summary>
     [Header("Wrist UI")]
     [Tooltip("Drag the Text_ChatDisplay from your Left Hand here")]
     public TextMeshProUGUI chatDisplay;
 
+    /// <summary>
+    /// Sets singleton instance.
+    /// </summary>
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    /// <summary>
+    /// Registers this service with the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnEnable()
+    {
+        ServiceLocator.Register<ChatManager>(this);
+    }
+
+    /// <summary>
+    /// Unregisters this service from the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnDisable()
+    {
+        ServiceLocator.Unregister<ChatManager>();
+    }
+
     // The thread-safe queue. Socket.IO runs in the background, Unity UI runs in the foreground.
+    /// <summary>Thread-safe message FIFO queue buffering messages from background socket threads to the Unity main thread.</summary>
     private System.Collections.Concurrent.ConcurrentQueue<string> messageQueue = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    /// <summary>Rolling buffer of currently displayed text lines capped at 20 lines.</summary>
     private List<string> displayedLines = new List<string>();
     
     // The actual Socket.IO Client
+    /// <summary>Managed Socket.IO client instance.</summary>
     private SocketIO client; 
 
-    public async void StartChat()
+    /// <summary>
+    /// Synchronous fire-and-forget wrapper to begin connecting and listening on the chat channel.
+    /// </summary>
+    public void StartChat()
+    {
+        _ = StartChatAsync();
+    }
+
+    /// <summary>
+    /// Asynchronously connects to the Socket.IO v4 server and joins the room matching the active session room key.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    public async Task StartChatAsync()
     {
         try
         {
@@ -133,6 +185,10 @@ public class ChatManager : MonoBehaviour
     // ---------------------------------------------------------
     // Clear initial connection spam after a short delay
     // ---------------------------------------------------------
+    /// <summary>
+    /// Coroutine clearing temporary connection status text from the wrist display after 2 seconds.
+    /// </summary>
+    /// <returns>IEnumerator for coroutine delay.</returns>
     private IEnumerator ClearInitialMessages()
     {
         yield return new WaitForSeconds(2f);
@@ -147,6 +203,9 @@ public class ChatManager : MonoBehaviour
     // ---------------------------------------------------------
     // THE SAFE ZONE (Main Thread)
     // ---------------------------------------------------------
+    /// <summary>
+    /// Main thread update loop dequeuing messages from the background socket queue and updating the UI display.
+    /// </summary>
     private void Update()
     {
         bool updated = false;
@@ -169,6 +228,9 @@ public class ChatManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Disconnects from the Socket.IO server and disposes socket client resources.
+    /// </summary>
     public void StopChat()
     {
         try
@@ -189,15 +251,33 @@ public class ChatManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Cleans up singleton instance and halts chat sockets on destroy.
+    /// </summary>
     private void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         StopChat();
     }
 
     // ---------------------------------------------------------
     // OPTIONAL: SENDING MESSAGES (From Quick-Reply Buttons)
     // ---------------------------------------------------------
-    public async void SendQuickReply(string messageText)
+    /// <summary>
+    /// Synchronous fire-and-forget wrapper for VR quick-reply buttons.
+    /// </summary>
+    /// <param name="messageText">Preset message text to emit.</param>
+    public void SendQuickReply(string messageText)
+    {
+        _ = SendQuickReplyAsync(messageText);
+    }
+
+    /// <summary>
+    /// Asynchronously emits a quick-reply message payload to the active room.
+    /// </summary>
+    /// <param name="messageText">The message content to emit.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    public async Task SendQuickReplyAsync(string messageText)
     {
         try
         {

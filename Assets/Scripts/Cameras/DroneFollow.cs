@@ -8,24 +8,32 @@ using UnityEngine;
 public class DroneFollow : MonoBehaviour
 {
     [Header("Target")]
+    /// <summary>Transform of the drone to follow.</summary>
     public Transform droneTransform;
 
     [Header("Camera Positioning")]
+    /// <summary>Relative offset vector from the drone origin (X=lateral, Y=vertical, Z=longitudinal).</summary>
     [Tooltip("Where the camera sits relative to the drone (X=Left/Right, Y=Up/Down, Z=Forward/Back)")]
     public Vector3 localOffset = new Vector3(0, 1.5f, -5f);
 
     [Header("Rotation Settings")]
+    /// <summary>If true, locks the camera rotation to prevent disorienting rotations.</summary>
     [Tooltip("If true, camera rotation is locked so it does not rotate or orbit around the drone.")]
     public bool lockRotation = true;
 
+    /// <summary>If true and rotation is locked, matches the initial offset angle with the drone's spawn yaw.</summary>
     [Tooltip("If true when lockRotation is enabled, aligns the fixed offset and camera angle with the drone's starting yaw.")]
     public bool alignWithInitialDroneYaw = true;
 
+    /// <summary>Optional custom world Euler angles when rotation is locked (Vector3.zero auto-aligns toward target).</summary>
     [Tooltip("Optional custom fixed Euler angles when lockRotation is true. Leave at Vector3.zero to automatically look at the drone from the offset.")]
     public Vector3 fixedEulerAngles = Vector3.zero;
 
     [Header("Smoothing")]
+    /// <summary>Positional lerp interpolation speed.</summary>
     public float followSpeed = 5f;
+
+    /// <summary>Rotational slerp interpolation speed when rotation is unlocked.</summary>
     public float rotationSpeed = 3f;
 
     private Vector3 _worldOffset;
@@ -57,17 +65,16 @@ public class DroneFollow : MonoBehaviour
             {
                 droneTransform = playerObj.transform;
             }
-            else
+            else if (ServiceLocator.TryGet<DroneController>(out var controller))
             {
-                DroneController controller = Object.FindFirstObjectByType<DroneController>();
-                if (controller != null)
-                {
-                    droneTransform = controller.transform;
-                }
+                droneTransform = controller.transform;
             }
         }
     }
 
+    /// <summary>
+    /// Computes world-space position offsets and rotation targets based on drone heading.
+    /// </summary>
     public void InitializeOffsets()
     {
         if (droneTransform != null && alignWithInitialDroneYaw)

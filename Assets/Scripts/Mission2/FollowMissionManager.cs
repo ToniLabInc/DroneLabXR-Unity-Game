@@ -1,98 +1,109 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Attach this to any persistent GameObject (e.g. "MissionManager").
-/// Tracks whether the player drone is close enough to the enemy drone.
-/// Also handles mission restart on fail (scene reload or in-place reset).
+/// Mission 2 Manager (Follow / Surveillance):
+/// Inherits from MissionBase (Template Method Pattern) for unified lifecycle,
+/// exit input handling, telemetry reporting, and backend grade submission.
 /// </summary>
-public class FollowMissionManager : MonoBehaviour
+public class FollowMissionManager : MissionBase
 {
     // ─────────────────────────────────────────────
     //  Inspector fields
     // ─────────────────────────────────────────────
 
     [Header("References")]
+    /// <summary>Transform of the pilot-controlled drone.</summary>
     [Tooltip("The player drone Transform.")]
     public Transform playerDrone;
 
+    /// <summary>Transform of the target/enemy drone being pursued.</summary>
     [Tooltip("The enemy drone Transform.")]
     public Transform enemyDrone;
 
+    /// <summary>Waypoint navigation component of the enemy drone.</summary>
     [Tooltip("Optional: the EnemyDroneWaypoint component (used to detect route completion).")]
     public EnemyDroneWaypoint enemyDroneWaypoint;
 
     [Header("Mission Settings")]
+    /// <summary>Maximum allowable pursuit distance (meters) before out-of-range countdown starts.</summary>
     [Tooltip("Maximum allowed distance between player and enemy before the mission fails.")]
     public float maxFollowDistance = 20f;
 
+    /// <summary>Grace period in seconds the player can remain outside the follow envelope before mission failure.</summary>
     [Tooltip("Seconds the player can stay out of range before failing the mission.")]
     public float outOfRangeGracePeriod = 4f;
 
+    /// <summary>Required dwell time (seconds) in range at the final waypoint to confirm mission success.</summary>
     [Tooltip("Seconds the player must stay within range at the end to succeed (Once mode).")]
     public float missionSuccessHoldTime = 2f;
 
     [Header("Restart Settings")]
+    /// <summary>If true, reloads the scene upon failure; if false, resets positions in-place.</summary>
     [Tooltip("If true, reloads the entire scene on fail. If false, resets in-place.")]
     public bool reloadSceneOnFail = true;
 
+    /// <summary>Delay in seconds before reloading or resetting after a failure.</summary>
     [Tooltip("Delay in seconds before the mission restarts after failing.")]
     public float restartDelay = 1.5f;
 
+    /// <summary>Spawn transform for in-place resets (defaults to initial spawn position if unassigned).</summary>
     [Tooltip("Where to teleport the player drone on in-place restart. Leave empty to use the original spawn position.")]
     public Transform playerSpawnPoint;
 
     [Header("HUD / Feedback")]
+    /// <summary>HUD text display for target distance, out-of-range warnings, and completion feedback.</summary>
     [Tooltip("Optional TextMeshPro component to display mission status.")]
     public TMPro.TextMeshProUGUI statusText;
     
-    [Header("Input Settings")]
-    [Tooltip("Drag the MenuButton input action here")]
-    public InputActionReference menuButton;
-    
-    [Header("Scene Settings")]
-    [Tooltip("Type the EXACT name of your Main Menu scene here")]
-    public string mainMenuSceneName = "Menu";
-    
     [Header("Mission Launch Delay / Loading Screen")]
+    /// <summary>If true, halts simulation until the player confirms ready on the holographic briefing card.</summary>
     [Tooltip("If true, displays a VR holographic briefing and 3-2-1 countdown before enemy drone and flight controls engage.")]
     public bool useLoadingCountdown = true;
 
     [Header("Grading Settings")]
+    /// <summary>Guaranteed base grade percentage for completing the pursuit route.</summary>
     [Tooltip("The guaranteed grade just for finishing the mission")]
     public float baseGrade = 80f;
     
+    /// <summary>Maximum bonus score percentage awarded for rapid completion.</summary>
     [Tooltip("The maximum bonus points they can earn for being fast")]
     public float maxTimeBonus = 20f;
     
+    /// <summary>Completion time (seconds) required to earn 100% of the speed bonus.</summary>
     [Tooltip("Finish under this time to get the MAX bonus")]
     public float parTimeSeconds = 60f;
     
+    /// <summary>Completion time cutoff (seconds) beyond which zero speed bonus is awarded.</summary>
     [Tooltip("Take longer than this time and you get NO bonus")]
     public float maxTimeSeconds = 120f;
-    
-    // Secretly track when the mission starts
-    private float _missionStartTime;
-    
+
     // ─────────────────────────────────────────────
     //  Public state
     // ─────────────────────────────────────────────
 
+    /// <summary>Gets the current operational state of Mission 2.</summary>
     public MissionState State { get; private set; } = MissionState.NotStarted;
 
+    /// <summary>Lifecycle states for Mission 2.</summary>
     public enum MissionState
     {
+        /// <summary>Mission staged but waiting for pilot briefing confirmation.</summary>
         NotStarted,
+        /// <summary>Active flight surveillance in progress.</summary>
         Active,
+        /// <summary>Surveillance route successfully completed.</summary>
         Success,
+        /// <summary>Target lost or collision occurred.</summary>
         Failed
     }
 
     // ─────────────────────────────────────────────
-    //  Private
+    //  Private fields
     // ─────────────────────────────────────────────
 
     private float      _outOfRangeTimer  = 0f;
@@ -102,12 +113,26 @@ public class FollowMissionManager : MonoBehaviour
     private Quaternion _playerStartRot;
 
     // ─────────────────────────────────────────────
-    //  Unity lifecycle
+    //  Unity lifecycle & Event Subscriptions
     // ─────────────────────────────────────────────
 
-    private void Start()
+    protected override void Awake()
     {
-        Application.targetFrameRate = 90;
+        base.Awake();
+        missionId = 2;
+    }
+
+    private void HandleBorderBreach(string reason)
+    {
+        if (State == MissionState.Active)
+        {
+            TriggerFail(reason);
+        }
+    }
+
+    protected override void Start()
+    {
+        base.Start();
 
         if (playerDrone == null || enemyDrone == null)
         {
@@ -139,7 +164,10 @@ public class FollowMissionManager : MonoBehaviour
                 if (dc != null) dc.SetFlightEnabled(false);
             }
 
-            VRMissionBriefing briefing = FindFirstObjectByType<VRMissionBriefing>();
+            VRMissionBriefing briefing = null;
+            if (ServiceLocator.TryGet<VRMissionBriefing>(out var b)) briefing = b;
+            else briefing = FindFirstObjectByType<VRMissionBriefing>();
+
             if (briefing != null)
             {
                 briefing.OnMissionReady += StartMission;
@@ -160,72 +188,37 @@ public class FollowMissionManager : MonoBehaviour
         VRMissionBriefing briefing = null;
         while (briefing == null)
         {
-            briefing = FindFirstObjectByType<VRMissionBriefing>();
+            if (!ServiceLocator.TryGet<VRMissionBriefing>(out briefing))
+            {
+                briefing = FindFirstObjectByType<VRMissionBriefing>();
+            }
             yield return null;
         }
         briefing.OnMissionReady += StartMission;
     }
 
-    private UnityEngine.XR.InputDevice _cachedRightController;
-    private float _nextDeviceCheckTime = 0f;
-    private bool _isVRBButtonPressed = false;
-
-    private void CheckRightController()
+    protected override void OnEnable()
     {
-        if (!_cachedRightController.isValid && Time.unscaledTime >= _nextDeviceCheckTime)
-        {
-            _nextDeviceCheckTime = Time.unscaledTime + 2.0f;
-            var list = new System.Collections.Generic.List<UnityEngine.XR.InputDevice>();
-            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(
-                UnityEngine.XR.InputDeviceCharacteristics.Right | UnityEngine.XR.InputDeviceCharacteristics.Controller, list);
-            if (list.Count > 0) _cachedRightController = list[0];
-        }
+        base.OnEnable();
+        MissionEventBus.OnBorderBreach += HandleBorderBreach;
     }
 
-    private void Update()
+    protected override void OnDisable()
     {
-        // Exit on 'B' button (Keyboard B/Esc, Gamepad B/buttonEast, VR Controller Right 'B')
+        base.OnDisable();
+        MissionEventBus.OnBorderBreach -= HandleBorderBreach;
+    }
+
+    protected override void Update()
+    {
+        // 1. Process base exit inputs (B button / Esc / Gamepad East)
+        base.Update();
+
+        // 2. Editor shortcut: 'R' key manual restart
         var kb = Keyboard.current;
-        var gp = Gamepad.current;
-
-        bool exitPressed = false;
-        if (kb != null)
+        if (kb != null && kb.rKey.wasPressedThisFrame)
         {
-            if (kb.bKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
-                exitPressed = true;
-            if (kb.rKey.wasPressedThisFrame)
-            {
-                TriggerFail("Manual Restart");
-                return;
-            }
-        }
-
-        if (gp != null && gp.buttonEast.wasPressedThisFrame)
-        {
-            exitPressed = true;
-        }
-
-        // VR Right Controller Secondary Button ('B')
-        CheckRightController();
-        if (_cachedRightController.isValid && _cachedRightController.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool isPressed))
-        {
-            if (isPressed)
-            {
-                if (!_isVRBButtonPressed)
-                {
-                    _isVRBButtonPressed = true;
-                    exitPressed = true;
-                }
-            }
-            else
-            {
-                _isVRBButtonPressed = false;
-            }
-        }
-
-        if (exitPressed)
-        {
-            ExitMission();
+            TriggerFail("Manual Restart");
             return;
         }
 
@@ -240,24 +233,30 @@ public class FollowMissionManager : MonoBehaviour
     }
 
     // ─────────────────────────────────────────────
-    //  Mission flow
+    //  Mission flow (Template Method Overrides)
     // ─────────────────────────────────────────────
 
-    public void StartMission()
+    public override void StartMission()
     {
+        base.StartMission();
         State             = MissionState.Active;
         _outOfRangeTimer  = 0f;
         _successHoldTimer = 0f;
         _playerWasInRange = true;
         
-        _missionStartTime = Time.time;
         VRHapticFeedback.Click();
-
         Debug.Log("[FollowMissionManager] Mission started: follow the enemy drone!");
+    }
+
+    protected override void OnMissionStarted()
+    {
+        // Handled in StartMission() above
     }
 
     private void HandleRangeTracking(bool playerInRange)
     {
+        MissionEventBus.PublishTargetProximityChanged(playerInRange);
+
         if (!playerInRange)
         {
             _outOfRangeTimer += Time.deltaTime;
@@ -304,54 +303,53 @@ public class FollowMissionManager : MonoBehaviour
     private void TriggerSuccess()
     {
         if (State == MissionState.Success) return;
-
         State = MissionState.Success;
-        
-        // 1. Calculate total time taken
-        float timeTaken = Time.time - _missionStartTime;
-        
-        // 2. Calculate the Time Bonus
+        FinishMission("completed");
+    }
+
+    protected override float CalculateFinalGrade()
+    {
+        float timeTaken = MissionDuration;
         float bonus = 0f;
         if (timeTaken <= parTimeSeconds)
         {
-            bonus = maxTimeBonus; // So fast they get the max!
+            bonus = maxTimeBonus;
         }
         else if (timeTaken < maxTimeSeconds)
         {
-            // Calculate a partial bonus if they are in the middle
             float timeRange = maxTimeSeconds - parTimeSeconds;
             float timeOverPar = timeTaken - parTimeSeconds;
-            
-            // Formula: MaxBonus * (1 - (TimeOver / TotalTimeRange))
             float percentageOfBonusLost = timeOverPar / timeRange;
             bonus = maxTimeBonus * (1f - percentageOfBonusLost);
         }
-        // If they took longer than maxTimeSeconds, bonus stays 0.
 
-        // 3. Add it all together
         float finalGrade = Mathf.Clamp(baseGrade + bonus, 0f, 100f);
-
         Debug.Log($"[FollowMissionManager] SUCCESS! Time: {timeTaken:F1}s | Base: {baseGrade} | Bonus: {bonus:F1} | Final: {finalGrade:F1}%");
-        
+        return finalGrade;
+    }
+
+    protected override float CalculateAbortGrade()
+    {
+        return 0f;
+    }
+
+    protected override void OnMissionFinished(string outcome, float grade)
+    {
+        float timeTaken = MissionDuration;
         if (statusText != null)
         {
-            statusText.text = $"[OK] TIME: {timeTaken:F1}s - GRADE: {finalGrade:F1}%\nUPLOADING...";
+            statusText.text = $"[OK] TIME: {timeTaken:F1}s - GRADE: {grade:F1}%\nUPLOADING...";
             statusText.color = Color.green;
         }
+    }
 
-        // 4. Send to DLXR Backend
-        VRHapticFeedback.Success();
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null)
+    protected override void OnMissionAborted()
+    {
+        State = MissionState.Failed;
+        if (statusText != null)
         {
-            session.EndSessionAndSubmitGrade(finalGrade, "completed", () =>
-            {
-                VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
-            }); 
-        }
-        else
-        {
-            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
+            statusText.text = "ABORTING... SAVING DATA";
+            statusText.color = Color.yellow;
         }
     }
 
@@ -364,6 +362,7 @@ public class FollowMissionManager : MonoBehaviour
 
         State = MissionState.Failed;
         VRHapticFeedback.Emergency();
+        MissionEventBus.PublishMissionFailed(2, reason);
         Debug.LogWarning($"[FollowMissionManager] Mission FAILED — Reason: {reason}");
 
         if (statusText != null)
@@ -374,6 +373,7 @@ public class FollowMissionManager : MonoBehaviour
 
         StartCoroutine(RestartAfterDelay());
     }
+
     // ─────────────────────────────────────────────
     //  Restart
     // ─────────────────────────────────────────────
@@ -382,28 +382,35 @@ public class FollowMissionManager : MonoBehaviour
     {
         yield return new WaitForSeconds(restartDelay);
 
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null)
+        if (ServiceLocator.TryGet<ISessionService>(out var sessionService))
         {
-            // End session cleanly with "aborted" outcome before reloading the scene (KPI4/KPI5)
-            session.EndSessionAndSubmitGrade(0f, "aborted", () =>
+            sessionService.EndSessionAndSubmitGrade(0f, "aborted", () =>
             {
                 VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
             });
         }
         else
         {
-            VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
+            SessionManager session = FindFirstObjectByType<SessionManager>();
+            if (session != null)
+            {
+                session.EndSessionAndSubmitGrade(0f, "aborted", () =>
+                {
+                    VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
+                });
+            }
+            else
+            {
+                VRScreenFader.FadeOutAndLoadScene(SceneManager.GetActiveScene().buildIndex, 0.4f);
+            }
         }
     }
 
-    private void ResetInPlace()
+    public void ResetInPlace()
     {
-        // Reset player position & rotation
         playerDrone.position = _playerStartPos;
         playerDrone.rotation = _playerStartRot;
 
-        // Kill any leftover velocity on the player's Rigidbody
         Rigidbody rb = playerDrone.GetComponent<Rigidbody>();
         if (rb != null)
         {
@@ -411,7 +418,6 @@ public class FollowMissionManager : MonoBehaviour
             rb.angularVelocity = Vector3.zero;
         }
 
-        // Reset the enemy drone back to waypoint 0
         if (enemyDroneWaypoint != null)
             enemyDroneWaypoint.ResetRoute();
 
@@ -445,64 +451,16 @@ public class FollowMissionManager : MonoBehaviour
         }
     }
 
-    private void OnEnable()
+    public override Dictionary<string, object> GetTelemetryData()
     {
-        if (menuButton != null)
+        float dist = (playerDrone != null && enemyDrone != null) ? Vector3.Distance(playerDrone.position, enemyDrone.position) : 0f;
+        return new Dictionary<string, object>
         {
-            menuButton.action.Enable();
-            menuButton.action.performed += GoToMainMenu; 
-        }
-    }
-
-    private void OnDisable()
-    {
-        if (menuButton != null)
-        {
-            menuButton.action.Disable();
-            menuButton.action.performed -= GoToMainMenu; 
-        }
-    }
-
-    private void GoToMainMenu(InputAction.CallbackContext context)
-    {
-        ExitMission();
-    }
-
-    public void ExitMission()
-    {
-        VRHapticFeedback.Click();
-        Debug.Log("B Button Pressed! Aborting Mission 2...");
-        Time.timeScale = 1f; 
-
-        if (statusText != null)
-        {
-            statusText.text = "ABORTING... SAVING DATA";
-            statusText.color = Color.yellow;
-        }
-
-        // --- DLXR BACKEND LOGIC ---
-        SessionManager session = FindFirstObjectByType<SessionManager>();
-        if (session != null)
-        {
-            // Submit abort to backend, then transition cleanly upon completion
-            session.EndSessionAndSubmitGrade(0f, "aborted", () =>
-            {
-                VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
-            }); 
-        }
-        else
-        {
-            VRScreenFader.FadeOutAndLoadScene(mainMenuSceneName, 0.4f);
-        }
-    }
-    
-    // ─────────────────────────────────────────────
-    //  Gizmos
-    // ─────────────────────────────────────────────
-
-    private void OnDrawGizmosSelected()
-    {
-        if (enemyDrone == null) return;
-
+            { "mission_id", missionId },
+            { "state", State.ToString() },
+            { "follow_distance", dist },
+            { "duration_seconds", MissionDuration },
+            { "is_active", isMissionActive }
+        };
     }
 }

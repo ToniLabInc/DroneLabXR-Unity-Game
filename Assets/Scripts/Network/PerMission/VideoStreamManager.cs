@@ -4,28 +4,105 @@ using UnityEngine;
 using UnityEngine.Networking;
 using Unity.WebRTC;
 
+/// <summary>
+/// Manages WebRTC WHIP video capture and broadcasting to the professor dashboard via MediaMTX.
+/// Configures camera rendering overrides, encoder bitrates, frame rates, and SDP handshakes.
+/// </summary>
 public class VideoStreamManager : MonoBehaviour
 {
-    public enum StreamResolution { Res540p, Res720p, Res1080p, Res4K }
+    /// <summary>
+    /// Singleton instance accessor.
+    /// </summary>
+    public static VideoStreamManager Instance { get; private set; }
 
+    /// <summary>
+    /// Supported video stream resolutions.
+    /// </summary>
+    public enum StreamResolution
+    {
+        /// <summary>540p resolution (960x540) for low-bandwidth connections.</summary>
+        Res540p,
+        /// <summary>720p resolution (1280x720) - default for low RTT and MTP.</summary>
+        Res720p,
+        /// <summary>1080p Full HD resolution (1920x1080).</summary>
+        Res1080p,
+        /// <summary>4K Ultra HD resolution (3840x2160).</summary>
+        Res4K
+    }
+
+    /// <summary>
+    /// Initializes singleton instance.
+    /// </summary>
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    /// <summary>
+    /// Registers this service with the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnEnable()
+    {
+        ServiceLocator.Register<VideoStreamManager>(this);
+    }
+
+    /// <summary>
+    /// Unregisters this service from the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnDisable()
+    {
+        ServiceLocator.Unregister<VideoStreamManager>();
+    }
+
+    /// <summary>
+    /// The Unity Camera whose output is captured for the WebRTC stream track.
+    /// </summary>
     [Header("Camera Settings")]
     [Tooltip("The camera that will stream to the dashboard")]
     public Camera streamCamera;
 
+    /// <summary>
+    /// Target resolution for the captured video feed.
+    /// </summary>
     [Header("WebRTC Stream Settings")]
     [Tooltip("The resolution to capture the camera at. Res720p or Res540p gives lowest RTT and MTP.")]
     public StreamResolution streamResolution = StreamResolution.Res720p;
 
+    /// <summary>
+    /// Maximum target bitrate in megabits per second (Mbps). Defaults to 1.5 Mbps to avoid bufferbloat.
+    /// </summary>
     [Tooltip("The maximum bitrate in Mbps. 1.2 - 1.5 Mbps prevents bufferbloat, minimizing RTT and Jitter.")]
     public float targetBitrateMbps = 1.5f;
 
+    /// <summary>
+    /// Target framerate in frames per second (FPS). Defaults to 30.
+    /// </summary>
     [Tooltip("The maximum framerate (FPS) to capture and stream the video at.")]
     public uint targetFPS = 30;
 
+    /// <summary>
+    /// Active WebRTC peer connection object.
+    /// </summary>
     private RTCPeerConnection peerConnection;
+
+    /// <summary>
+    /// Captured camera video track.
+    /// </summary>
     private VideoStreamTrack videoTrack;
+
+    /// <summary>
+    /// Coroutine reference for WebRTC internal engine processing.
+    /// </summary>
     private Coroutine webRtcUpdateCoroutine;
+
+    /// <summary>
+    /// MediaMTX WHIP session Location URL captured from HTTP 201 response for teardown deletion.
+    /// </summary>
     private string whipResourceUrl = null;
+
+    /// <summary>
+    /// Initiates WebRTC video streaming to the MediaMTX WHIP endpoint matching the active session room key.
+    /// </summary>
     public void StartStreaming()
     {
         if (string.IsNullOrEmpty(SessionManager.RoomKey))
@@ -39,6 +116,11 @@ public class VideoStreamManager : MonoBehaviour
         StartCoroutine(StartWebRTCStream());
     }
 
+    /// <summary>
+    /// Coroutine performing camera discovery, URP rendering optimization, WebRTC track capture,
+    /// SDP offer generation, ICE gathering, and HTTP POST signaling to MediaMTX WHIP.
+    /// </summary>
+    /// <returns>IEnumerator for coroutine execution.</returns>
     private IEnumerator StartWebRTCStream()
     {
         // 1. Find and Stabilize the Stream Camera
@@ -85,6 +167,13 @@ public class VideoStreamManager : MonoBehaviour
         {
             streamCamera.allowHDR = false;
             streamCamera.allowMSAA = false;
+
+            // Remove redundant AudioListener from stream camera to avoid log spam and audio crackle in VR
+            AudioListener extraListener = streamCamera.GetComponent<AudioListener>();
+            if (extraListener != null)
+            {
+                Destroy(extraListener);
+            }
 
             var camData = streamCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             if (camData != null)
@@ -204,6 +293,10 @@ public class VideoStreamManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Terminates the WebRTC peer connection, disposes tracks, sends HTTP DELETE to the WHIP resource URL,
+    /// and stops internal WebRTC processing coroutines.
+    /// </summary>
     public void StopStreaming()
     {
         Debug.Log("Stopping WebRTC Video Stream.");
@@ -228,6 +321,11 @@ public class VideoStreamManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Coroutine sending an HTTP DELETE request to the MediaMTX WHIP Location URL for clean server resource deallocation.
+    /// </summary>
+    /// <param name="resourceUrl">The full WHIP resource URL to delete.</param>
+    /// <returns>IEnumerator for coroutine execution.</returns>
     private IEnumerator DeleteWhipResourceRoutine(string resourceUrl)
     {
         Debug.Log($"[VideoStream] Sending DELETE to WHIP resource: {resourceUrl}");
@@ -246,8 +344,12 @@ public class VideoStreamManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Cleans up singleton instance and halts streaming on destroy.
+    /// </summary>
     private void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         StopStreaming();
     }
 }

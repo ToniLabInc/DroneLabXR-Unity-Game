@@ -3,65 +3,119 @@ using UnityEngine;
 using UnityEngine.Networking;
 using System.Text;
 
+/// <summary>
+/// Formats and dispatches standard Experience API (xAPI / Tin Can) learning analytics statements
+/// to the backend LRS endpoint with automatic retry resilience.
+/// </summary>
 public class xAPIManager : MonoBehaviour
 {
+    /// <summary>
+    /// Static singleton instance reference.
+    /// </summary>
     private static xAPIManager instance;
 
+    /// <summary>
+    /// Assigns static singleton instance on initialization.
+    /// </summary>
     private void Awake()
     {
         instance = this;
     }
 
+    /// <summary>
+    /// xAPI Agent actor entity containing learner mailbox and name.
+    /// </summary>
     [System.Serializable]
     private class xAPIActor
     {
+        /// <summary>Mailto IRI identifier.</summary>
         public string mbox;
+        /// <summary>Display name of the learner.</summary>
         public string name;
+        /// <summary>xAPI object type (defaults to "Agent").</summary>
         public string objectType = "Agent";
     }
 
+    /// <summary>
+    /// Localized string dictionary wrapper for xAPI language maps.
+    /// </summary>
     [System.Serializable]
     private class xAPIDisplay
     {
+        /// <summary>US English text display string.</summary>
         public string en_US;
     }
 
+    /// <summary>
+    /// xAPI Verb specification including unique IRI and display map.
+    /// </summary>
     [System.Serializable]
     private class xAPIVerb
     {
+        /// <summary>Standardized verb IRI.</summary>
         public string id;
+        /// <summary>Human-readable verb display.</summary>
         public xAPIDisplay display;
     }
 
+    /// <summary>
+    /// Definition metadata for an xAPI Activity object.
+    /// </summary>
     [System.Serializable]
     private class xAPIDefinition
     {
+        /// <summary>Display name of the activity object.</summary>
         public xAPIDisplay name;
     }
 
+    /// <summary>
+    /// Target xAPI Object describing the game activity or entity interacted with.
+    /// </summary>
     [System.Serializable]
     private class xAPIObject
     {
+        /// <summary>Unique activity IRI.</summary>
         public string id;
+        /// <summary>Activity metadata definition.</summary>
         public xAPIDefinition definition;
+        /// <summary>Object type (defaults to "Activity").</summary>
         public string objectType = "Activity";
     }
 
+    /// <summary>
+    /// Core standard xAPI Statement structure (Actor, Verb, Object).
+    /// </summary>
     [System.Serializable]
     private class xAPIStatement
     {
+        /// <summary>Actor executing the action.</summary>
         public xAPIActor actor;
+        /// <summary>Verb performed.</summary>
         public xAPIVerb verb;
+        /// <summary>Object acted upon.</summary>
         public xAPIObject @object;
     }
 
+    /// <summary>
+    /// Outermost payload envelope combining the active session ID with the xAPI statement.
+    /// </summary>
     [System.Serializable]
     private class xAPIPayload
     {
+        /// <summary>Session GUID.</summary>
         public string session_id;
+        /// <summary>The xAPI statement payload.</summary>
         public xAPIStatement statement;
     }
 
+    /// <summary>
+    /// Dispatches an xAPI statement asynchronously to the server.
+    /// </summary>
+    /// <param name="verbId">Standard xAPI verb IRI (e.g. "http://adlnet.gov/expapi/verbs/completed").</param>
+    /// <param name="verbDisplay">Display name for the verb (e.g. "completed").</param>
+    /// <param name="objectId">Target activity IRI (e.g. "http://dronelabxr/activities/drone-serious-game/mission-1").</param>
+    /// <param name="objectDisplay">Human-readable name of the activity.</param>
+    /// <returns>Running Coroutine reference, or null if uninitialized.</returns>
     public static Coroutine SendStatement(string verbId, string verbDisplay, string objectId, string objectDisplay)
     {
         if (instance != null)
@@ -75,6 +129,14 @@ public class xAPIManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Coroutine building JSON payloads, performing HTTP POST, and executing retry upon failure.
+    /// </summary>
+    /// <param name="verbId">Verb IRI.</param>
+    /// <param name="verbDisplay">Verb display title.</param>
+    /// <param name="objectId">Object activity IRI.</param>
+    /// <param name="objectDisplay">Object display title.</param>
+    /// <returns>IEnumerator for coroutine sequencing.</returns>
     private IEnumerator SendStatementRoutine(string verbId, string verbDisplay, string objectId, string objectDisplay)
     {
         if (string.IsNullOrEmpty(SessionManager.SessionId))

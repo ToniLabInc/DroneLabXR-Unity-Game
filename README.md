@@ -84,16 +84,13 @@ DroneLabXR delivers a hands-on, progressive flight curriculum combined with real
 
 ### 2. Network Configuration
 
-Open `Assets/Scripts/Network/Login/NetworkConfig.cs` and configure your host IPs:
+Open `Assets/Scripts/Network/Login/NetworkConfig.cs` and configure your host IP:
 
 ```csharp
 public static class NetworkConfig
 {
-    // API, Chat, Telemetry, and xAPI Backend
-    public static string HOST = "100.117.150.82"; 
-
-    // MediaMTX Video Streaming Server
-    public static string MEDIAMTX_HOST = "100.65.201.0";
+    // Single Unified Server IP (API, Chat, Telemetry, xAPI, and MediaMTX)
+    public const string HOST = "172.28.22.189";
 }
 ```
 

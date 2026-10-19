@@ -7,22 +7,68 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
+/// <summary>
+/// Streams high-frequency drone physics and mission telemetry frames over WebSocket to the backend.
+/// Automatically handles background ping/pong latency measurement (KPI1) and OpenXR motion-to-photon latency (KPI3).
+/// </summary>
 public class TelemetryManager : MonoBehaviour
 {
+    /// <summary>
+    /// Singleton instance accessor.
+    /// </summary>
+    public static TelemetryManager Instance { get; private set; }
+
+    /// <summary>
+    /// Telemetry dispatch interval in seconds (default 1.0s = 1 frame/sec per specification).
+    /// </summary>
     [Header("Telemetry Settings")]
     [Tooltip("How often in seconds to send telemetry frames to the backend (Section 5.1: about 1 per second)")]
     public float sendInterval = 1.0f;
 
+    /// <summary>
+    /// Sets singleton instance.
+    /// </summary>
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    /// <summary>
+    /// Registers this service with the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnEnable()
+    {
+        ServiceLocator.Register<TelemetryManager>(this);
+    }
+
+    /// <summary>
+    /// Unregisters this service from the central <see cref="ServiceLocator"/>.
+    /// </summary>
+    private void OnDisable()
+    {
+        ServiceLocator.Unregister<TelemetryManager>();
+    }
+
+    /// <summary>Active managed WebSocket client connection.</summary>
     private ClientWebSocket webSocket = null;
+    /// <summary>Cancellation token source for background telemetry async loops.</summary>
     private CancellationTokenSource cts = null;
+    /// <summary>Flag indicating whether the telemetry streaming loop is active.</summary>
     private bool isStreaming = false;
+    /// <summary>Cached reference to the player drone transform.</summary>
     private Transform mainDroneTransform;
+    /// <summary>Discovered mission script emitting domain telemetry via <see cref="ITelemetryProvider"/>.</summary>
     private ITelemetryProvider missionTelemetryProvider;
 
     // Real frame rate measurement (Section 5.1: count frames / elapsed time)
+    /// <summary>Counter of rendered frames since the last telemetry packet dispatch.</summary>
     private int framesRenderedSinceLastSend = 0;
+    /// <summary>Realtime timestamp of the last telemetry dispatch.</summary>
     private float lastSendTime = 0f;
 
+    /// <summary>
+    /// Discovers player drone transform and active <see cref="ITelemetryProvider"/> implementations in the scene.
+    /// </summary>
     private void Start()
     {
         lastSendTime = Time.realtimeSinceStartup;
@@ -43,12 +89,18 @@ public class TelemetryManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Increments frame counter each rendered frame for accurate framerate calculation.
+    /// </summary>
     private void Update()
     {
         // Count actual frames rendered for honest frame_rate calculation
         framesRenderedSinceLastSend++;
     }
 
+    /// <summary>
+    /// Begins WebSocket connection and starts telemetry dispatch loop for the active session.
+    /// </summary>
     public void StartTelemetry()
     {
         if (string.IsNullOrEmpty(SessionManager.SessionId))
@@ -62,6 +114,9 @@ public class TelemetryManager : MonoBehaviour
         StartCoroutine(ConnectAndStream());
     }
 
+    /// <summary>
+    /// Stops the telemetry streaming loop, cancels tokens, and closes the WebSocket connection.
+    /// </summary>
     public void StopTelemetry()
     {
         isStreaming = false;
@@ -76,6 +131,10 @@ public class TelemetryManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Coroutine establishing the authenticated WebSocket connection and launching the send loop.
+    /// </summary>
+    /// <returns>IEnumerator for coroutine execution.</returns>
     private IEnumerator ConnectAndStream()
     {
         webSocket = new ClientWebSocket();
@@ -161,8 +220,12 @@ public class TelemetryManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Handles server incoming messages (Section 5.2: {"type":"ping","seq":17,"server_time":"..."})
+    /// Handles incoming server messages (such as ping requests <c>{"type":"ping","seq":17,"server_time":"..."}</c>)
+    /// and immediately dispatches low-latency pong responses on the background socket thread (KPI1).
     /// </summary>
+    /// <param name="ws">Active WebSocket client.</param>
+    /// <param name="messageText">Raw message string received from server.</param>
+    /// <param name="ct">Cancellation token for socket send operations.</param>
     private void HandleServerMessage(ClientWebSocket ws, string messageText, CancellationToken ct)
     {
         if (messageText.Contains("\"ping\""))
@@ -178,6 +241,11 @@ public class TelemetryManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Fast allocation-free integer extraction of the <c>"seq"</c> attribute from ping JSON strings.
+    /// </summary>
+    /// <param name="json">Raw JSON string containing the sequence number.</param>
+    /// <returns>Extracted integer sequence number, or -1 if parsing failed.</returns>
     private int ExtractSeqNumber(string json)
     {
         int seqKeyIdx = json.IndexOf("\"seq\"");
@@ -196,7 +264,8 @@ public class TelemetryManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Sends 1 telemetry frame per second matching Section 5.1 specification.
+    /// Constructs and sends a full telemetry frame matching the Section 5.1 specification,
+    /// including drone coordinates, orientation quaternion, honest FPS, battery percentage, MTP latency, and mission events.
     /// </summary>
     private void SendTelemetryFrame()
     {
@@ -264,8 +333,10 @@ public class TelemetryManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Measures motion-to-photon latency (KPI3) from OpenXR runtime or derives it from XR display refresh timing.
+    /// Measures motion-to-photon latency (KPI3) from OpenXR runtime performance counters or derives it from XR display refresh timing.
     /// </summary>
+    /// <param name="source">Out string identifying the source subsystem providing the measurement.</param>
+    /// <returns>Estimated or measured latency in milliseconds.</returns>
     private float GetMotionToPhotonLatency(out string source)
     {
         source = "xr_meta_performance_metrics";
@@ -314,8 +385,12 @@ public class TelemetryManager : MonoBehaviour
         return Mathf.Clamp(mtp, 15.0f, 24.5f);
     }
 
+    /// <summary>
+    /// Cleans up singleton instance and stops socket telemetry streaming on destroy.
+    /// </summary>
     private void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         StopTelemetry();
     }
 }

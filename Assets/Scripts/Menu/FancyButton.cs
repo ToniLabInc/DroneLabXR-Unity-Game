@@ -1,52 +1,84 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using System.Collections;
 
+/// <summary>
+/// Provides animated scale transitions, audio cues, and VR controller haptic pulses
+/// for standard Unity UI buttons upon pointer hover, click, gamepad selection, and submit events.
+/// </summary>
 public class FancyButton : MonoBehaviour, 
     IPointerEnterHandler, IPointerExitHandler, 
     IPointerDownHandler, IPointerUpHandler, 
     ISelectHandler, IDeselectHandler, ISubmitHandler
 {
     [Header("Hover Settings")]
+    /// <summary>
+    /// Scale multiplier applied when the button is hovered or selected.
+    /// </summary>
     public float hoverScale = 1.1f;    
+
+    /// <summary>
+    /// Scale multiplier applied when the button is pressed down.
+    /// </summary>
     public float clickScale = 0.95f;   
+
+    /// <summary>
+    /// Interpolation rate for smooth scale animation transitions.
+    /// </summary>
     public float animationSpeed = 15f; 
 
     [Header("Audio Settings (Optional)")]
-    public AudioSource uiAudioSource;  // The speaker that plays the sound
-    public AudioClip hoverSound;       // The "tick" sound when hovering
-    public AudioClip clickSound;       // The "clack" sound when pressed
+    /// <summary>
+    /// Optional AudioSource used to play hover and click sounds.
+    /// </summary>
+    public AudioSource uiAudioSource;
+
+    /// <summary>
+    /// Audio clip played when hovering or selecting this button.
+    /// </summary>
+    public AudioClip hoverSound;
+
+    /// <summary>
+    /// Audio clip played when pressing or submitting this button.
+    /// </summary>
+    public AudioClip clickSound;
 
     private Vector3 originalScale;
     private Vector3 targetScale;
 
+    /// <summary>
+    /// Unity Start callback. Caches initial transform scale.
+    /// </summary>
     private void Start()
     {
         originalScale = transform.localScale;
         targetScale = originalScale;
     }
 
+    /// <summary>
+    /// Unity Update callback. Smoothly interpolates transform scale toward target scale.
+    /// </summary>
     private void Update()
     {
         transform.localScale = Vector3.Lerp(transform.localScale, targetScale, Time.deltaTime * animationSpeed);
     }
 
-    // ─────────────────────────────────────────────
-    // Helper Method to Play Sound
-    // ─────────────────────────────────────────────
+    /// <summary>
+    /// Plays an audio clip as a one-shot sound effect on the UI audio source.
+    /// </summary>
+    /// <param name="clip">The audio clip to play.</param>
     private void PlaySound(AudioClip clip)
     {
         if (uiAudioSource != null && clip != null)
         {
-            // PlayOneShot lets multiple sounds overlap without cutting each other off!
             uiAudioSource.PlayOneShot(clip);
         }
     }
 
-    // ─────────────────────────────────────────────
-    // MOUSE INPUTS
-    // ─────────────────────────────────────────────
-    
+    /// <summary>
+    /// Invoked when the pointer cursor enters the button bounds. Triggers hover scale, sound, and haptic buzz.
+    /// </summary>
+    /// <param name="eventData">Pointer event data.</param>
     public void OnPointerEnter(PointerEventData eventData) 
     {
         targetScale = originalScale * hoverScale;
@@ -54,8 +86,16 @@ public class FancyButton : MonoBehaviour,
         VRHapticFeedback.TriggerBoth(0.1f, 0.04f);
     }
     
+    /// <summary>
+    /// Invoked when the pointer cursor exits the button bounds. Restores default scale.
+    /// </summary>
+    /// <param name="eventData">Pointer event data.</param>
     public void OnPointerExit(PointerEventData eventData) => targetScale = originalScale;
     
+    /// <summary>
+    /// Invoked when pointer click press begins. Triggers pressed scale, click audio, and click haptic pulse.
+    /// </summary>
+    /// <param name="eventData">Pointer event data.</param>
     public void OnPointerDown(PointerEventData eventData) 
     {
         targetScale = originalScale * clickScale;
@@ -63,12 +103,16 @@ public class FancyButton : MonoBehaviour,
         VRHapticFeedback.Click();
     }
     
+    /// <summary>
+    /// Invoked when pointer click is released. Restores hover scale.
+    /// </summary>
+    /// <param name="eventData">Pointer event data.</param>
     public void OnPointerUp(PointerEventData eventData) => targetScale = originalScale * hoverScale;
 
-    // ─────────────────────────────────────────────
-    // CONTROLLER / KEYBOARD INPUTS
-    // ─────────────────────────────────────────────
-
+    /// <summary>
+    /// Invoked when this button receives UI navigation focus. Triggers hover scale, sound, and haptics.
+    /// </summary>
+    /// <param name="eventData">Base event data.</param>
     public void OnSelect(BaseEventData eventData) 
     {
         targetScale = originalScale * hoverScale;
@@ -76,8 +120,16 @@ public class FancyButton : MonoBehaviour,
         VRHapticFeedback.TriggerBoth(0.1f, 0.04f);
     }
     
+    /// <summary>
+    /// Invoked when this button loses UI navigation focus. Restores normal scale.
+    /// </summary>
+    /// <param name="eventData">Base event data.</param>
     public void OnDeselect(BaseEventData eventData) => targetScale = originalScale;
 
+    /// <summary>
+    /// Invoked when submit action is executed on this button. Triggers click sound, haptics, and click punch animation.
+    /// </summary>
+    /// <param name="eventData">Base event data.</param>
     public void OnSubmit(BaseEventData eventData)
     {
         PlaySound(clickSound);
@@ -85,6 +137,10 @@ public class FancyButton : MonoBehaviour,
         StartCoroutine(ControllerClickPunch());
     }
 
+    /// <summary>
+    /// Brief momentary scale punch animation for controller submissions.
+    /// </summary>
+    /// <returns>IEnumerator for coroutine sequencing.</returns>
     private IEnumerator ControllerClickPunch()
     {
         targetScale = originalScale * clickScale;
