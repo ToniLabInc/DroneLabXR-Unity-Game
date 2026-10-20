@@ -9,6 +9,7 @@ public class DroneFollow : MonoBehaviour
 {
     [Header("Target")]
     /// <summary>Transform of the drone to follow.</summary>
+    [Tooltip("Target drone Transform to follow. If unassigned, automatically finds the GameObject tagged 'Player'.")]
     public Transform droneTransform;
 
     [Header("Camera Positioning")]
@@ -31,9 +32,11 @@ public class DroneFollow : MonoBehaviour
 
     [Header("Smoothing")]
     /// <summary>Positional lerp interpolation speed.</summary>
+    [Tooltip("Camera position interpolation speed. Higher values track more tightly; lower values produce cinematic smoothing.")]
     public float followSpeed = 5f;
 
     /// <summary>Rotational slerp interpolation speed when rotation is unlocked.</summary>
+    [Tooltip("Camera rotation interpolation speed used when rotation locking is disabled.")]
     public float rotationSpeed = 3f;
 
     private Vector3 _worldOffset;

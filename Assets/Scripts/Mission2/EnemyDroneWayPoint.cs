@@ -33,10 +33,15 @@ public class EnemyDroneWaypoint : MonoBehaviour
     [Header("Hover Effect")]
     [Tooltip("Adds a subtle up/down hover bobbing while flying.")]
     public bool enableHover = true;
+    [Tooltip("Peak vertical hover displacement (meters) while bobbing.")]
+    [Range(0.05f, 0.5f)]
     public float hoverAmplitude = 0.15f;
+    [Tooltip("Oscillation speed (cycles per second) of the hover bobbing.")]
+    [Range(0.5f, 3.0f)]
     public float hoverFrequency = 1.2f;
 
     [Header("Route Behaviour")]
+    [Tooltip("Determines how the target drone behaves upon reaching the final waypoint.")]
     public RouteMode routeMode = RouteMode.Loop;
 
     public enum RouteMode
@@ -50,7 +55,9 @@ public class EnemyDroneWaypoint : MonoBehaviour
     }
 
     [Header("Debug")]
+    [Tooltip("Draw flight path line and waypoint spheres in the Unity Scene View.")]
     public bool drawGizmos = true;
+    [Tooltip("Scene view debug gizmo wireframe color.")]
     public Color gizmoColor = Color.cyan;
 
     // ─────────────────────────────────────────────

@@ -10,12 +10,15 @@ public class RingCheckpoint : MonoBehaviour
 {
     [Header("Visual Settings")]
     /// <summary>Material color applied after the drone traverses this ring.</summary>
+    [Tooltip("Color applied to the ring mesh after the drone successfully traverses it.")]
     public Color passedColor = Color.green;
 
     /// <summary>Material color while this ring is active and awaiting traversal.</summary>
+    [Tooltip("Color applied to the ring mesh while it is the active awaiting objective.")]
     public Color activeColor = Color.red;
 
     /// <summary>Mesh renderer of the visual ring torus.</summary>
+    [Tooltip("MeshRenderer of the ring model to swap colors on. Auto-detected if unassigned.")]
     public MeshRenderer ringRenderer;
 
     [Header("Sky Beacon (VR Navigation Pillar)")]
@@ -45,6 +48,7 @@ public class RingCheckpoint : MonoBehaviour
 
     [Header("Detection Settings")]
     /// <summary>Collider tag required to trigger checkpoint completion.</summary>
+    [Tooltip("Collider tag required on the drone GameObject to trigger ring traversal.")]
     public string droneTag = "Player";
 
     [Header("UI Instructions")]

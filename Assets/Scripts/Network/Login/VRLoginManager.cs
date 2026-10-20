@@ -14,11 +14,13 @@ public class VRLoginManager : MonoBehaviour
     /// TextMeshPro input field for entering email or username.
     /// </summary>
     [Header("UI References")]
+    [Tooltip("TextMeshPro input field for entering email or Moodle student username.")]
     public TMP_InputField usernameInput;
 
     /// <summary>
     /// TextMeshPro input field for entering the account password.
     /// </summary>
+    [Tooltip("TextMeshPro input field for entering the Moodle account password.")]
     public TMP_InputField passwordInput;
 
     /// <summary>
@@ -31,17 +33,20 @@ public class VRLoginManager : MonoBehaviour
     /// Preconfigured fallback username used for 1-click login.
     /// </summary>
     [Header("Default 1-Button Login Credentials")]
+    [Tooltip("Preconfigured student username used for 1-click instant login.")]
     public string defaultUsername = "student1";
 
     /// <summary>
     /// Preconfigured fallback password used for 1-click login.
     /// </summary>
+    [Tooltip("Preconfigured password used for 1-click instant login.")]
     public string defaultPassword = "Xr7-903bf3878e32d26c";
 
     /// <summary>
     /// Optional direct Inspector reference to the AuthManager service.
     /// </summary>
     [Header("Authentication")]
+    [Tooltip("Direct Inspector reference to the AuthManager service component (auto-detected if unassigned).")]
     public AuthManager authManager;
 
     /// <summary>

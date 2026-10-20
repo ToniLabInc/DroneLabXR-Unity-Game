@@ -39749,7 +39749,7 @@ GameObject:
   - component: {fileID: 190857409}
   - component: {fileID: 190857411}
   m_Layer: 0
-  m_Name: Directional light
+  m_Name: Directional Light
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

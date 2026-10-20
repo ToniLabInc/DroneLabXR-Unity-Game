@@ -53,6 +53,7 @@ public class VRScreenFader : MonoBehaviour
     /// <summary>
     /// Color of the screen veil during fades. Defaults to opaque black.
     /// </summary>
+    [Tooltip("Color tint of the screen veil during scene transitions and fades (defaults to opaque black).")]
     public Color fadeColor = Color.black;
 
     private GameObject _fadeCanvasObj;

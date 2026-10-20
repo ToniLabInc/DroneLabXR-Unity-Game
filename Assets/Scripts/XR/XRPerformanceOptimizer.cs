@@ -48,21 +48,25 @@ public class XRPerformanceOptimizer : MonoBehaviour
     /// <summary>
     /// Whether atmospheric linear sky fog should be automatically configured to blend with the far clipping plane.
     /// </summary>
+    [Tooltip("Whether atmospheric linear sky fog should be automatically configured to blend with the far clipping plane.")]
     public bool enforceSkyFog = true;
 
     /// <summary>
     /// Distance in meters where linear fog begins fading geometry.
     /// </summary>
+    [Tooltip("Distance in meters where linear atmospheric fog begins attenuating geometry.")]
     public float fogStartDistance = 60f;
 
     /// <summary>
     /// Distance in meters where linear fog completely masks geometry before clipping.
     /// </summary>
+    [Tooltip("Distance in meters where linear atmospheric fog completely masks geometry before camera far clip.")]
     public float fogEndDistance = 195f;
 
     /// <summary>
     /// Color of the sky fog, matching the ambient skybox horizon.
     /// </summary>
+    [Tooltip("Color tint of the atmospheric fog, blending with the skybox horizon.")]
     public Color skyFogColor = new Color(0.72f, 0.83f, 0.94f, 1f);
 
     /// <summary>

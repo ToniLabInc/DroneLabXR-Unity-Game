@@ -78,6 +78,7 @@ public class VRDroneFPV : MonoBehaviour
     public bool useVignette = true;
 
     /// <summary>Peak opacity of the peripheral comfort vignette.</summary>
+    [Tooltip("Maximum opacity (0.2 to 1.0) of the comfort vignette during peak acceleration/turns.")]
     [Range(0.2f, 1f)]
     public float maxVignetteIntensity = 0.75f;
 

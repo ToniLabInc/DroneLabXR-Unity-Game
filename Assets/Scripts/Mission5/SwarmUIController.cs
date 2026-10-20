@@ -7,62 +7,74 @@ using UnityEngine.UI;
 /// </summary>
 public class SwarmUIController : MonoBehaviour
 {
+    [Header("Manager Reference")]
     /// <summary>
     /// Reference to the central SwarmManager orchestrator.
     /// </summary>
+    [Tooltip("Reference to the central SwarmManager orchestrator component.")]
     public SwarmManager swarmManager;
 
     /// <summary>
     /// Button used to trigger synchronized swarm launch once all sectors are assigned.
     /// </summary>
     [Header("UI Elements")]
+    [Tooltip("Button used to trigger synchronized swarm launch once all sectors are assigned.")]
     public Button launchSwarmButton;
 
     /// <summary>
     /// Emergency Return-To-Launch button displayed during battery crisis.
     /// </summary>
+    [Tooltip("Emergency Return-To-Launch button displayed during battery crisis.")]
     public Button drone2RTLButton;
     
     /// <summary>
     /// Button image components for Drone 1 sector selection (A, B, C).
     /// </summary>
     [Header("Sector Buttons (A, B, C)")]
+    [Tooltip("Button image components for Drone 1 sector selection (Sectors A, B, C).")]
     public Image[] drone1Buttons; // Drag the 3 button Image components here
 
     /// <summary>
     /// Button image components for Drone 2 sector selection (A, B, C).
     /// </summary>
+    [Tooltip("Button image components for Drone 2 sector selection (Sectors A, B, C).")]
     public Image[] drone2Buttons;
 
     /// <summary>
     /// Button image components for Drone 3 sector selection (A, B, C).
     /// </summary>
+    [Tooltip("Button image components for Drone 3 sector selection (Sectors A, B, C).")]
     public Image[] drone3Buttons;
 
     /// <summary>
     /// Color applied to unselected sector buttons (default light grey).
     /// </summary>
+    [Tooltip("Color applied to unselected sector buttons.")]
     public Color unselectedColor = new Color(0.8f, 0.8f, 0.8f, 1f); // Grey
 
     /// <summary>
     /// Color applied to active sector selection buttons (default green).
     /// </summary>
+    [Tooltip("Color applied to active sector selection buttons.")]
     public Color selectedColor = new Color(0f, 0.8f, 0f, 1f); // Green
 
     /// <summary>
     /// Fullscreen or panel warning overlay tint displayed during emergency.
     /// </summary>
     [Header("Emergency Feedback")]
+    [Tooltip("Fullscreen or panel warning overlay tint displayed during an emergency.")]
     public Image warningOverlay;
 
     /// <summary>
     /// Tint color for emergency warning visual indicators.
     /// </summary>
+    [Tooltip("Tint color for emergency warning visual indicators.")]
     public Color warningColor = new Color(1f, 0f, 0f, 0.3f);
 
     /// <summary>
     /// TextMeshPro display for emergency warning instructions and status banners.
     /// </summary>
+    [Tooltip("TextMeshPro display for emergency warning instructions and status banners.")]
     public TMPro.TextMeshProUGUI emergencyText;
 
     /// <summary>

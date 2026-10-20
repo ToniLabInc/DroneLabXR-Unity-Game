@@ -13,12 +13,15 @@ public class HoverCheckpoint : MonoBehaviour
 {
     [Header("Settings")]
     /// <summary>Required continuous hover dwell duration (seconds) inside the zone.</summary>
+    [Tooltip("Continuous dwell time (seconds) the drone must remain inside the zone to clear it.")]
+    [Range(1f, 10f)]
     public float requiredHoverTime = 3f;
     private float currentTime = 0f;
     private bool isFinished = false; 
 
     [Header("Next Objective")]
     /// <summary>Optional next checkpoint GameObject to activate upon clearing this hover objective.</summary>
+    [Tooltip("Next checkpoint GameObject to activate once this checkpoint is completed. Leave empty if this is the final goal.")]
     public GameObject nextCheckpoint;
 
     [Header("Sky Beacon (VR Navigation Pillar)")]
@@ -27,18 +30,23 @@ public class HoverCheckpoint : MonoBehaviour
     public bool enableSkyBeacon = true;
 
     /// <summary>Height in meters of the vertical sky beacon light pillar.</summary>
+    [Tooltip("Height in meters of the vertical light beacon pillar.")]
     public float beaconHeight = 40f;
 
     /// <summary>Base line thickness of the light pillar.</summary>
+    [Tooltip("Base thickness (width in meters) of the sky beacon.")]
     public float beaconWidth = 0.5f;
 
     /// <summary>Color tint and alpha of the sky beacon light pillar.</summary>
+    [Tooltip("Color tint and emission alpha of the light beacon.")]
     public Color beaconColor = new Color(1f, 0.4f, 0.1f, 0.75f); // Vibrant Amber/Orange
 
     /// <summary>If true, subtly modulates beacon width with a sine wave to attract peripheral VR vision.</summary>
+    [Tooltip("Subtly modulates the beacon pillar width with a breathing sine wave for enhanced VR visibility.")]
     public bool pulseBeacon = true;
 
     /// <summary>Optional custom prefab to use as the visual beacon instead of procedural line.</summary>
+    [Tooltip("Optional custom GameObject to spawn as the visual beacon instead of the procedural line.")]
     public GameObject customBeaconObject;
 
     private GameObject activeBeaconObj;
@@ -47,16 +55,20 @@ public class HoverCheckpoint : MonoBehaviour
 
     [Header("Visuals & UI")]
     /// <summary>Material applied to the checkpoint bounding box upon successful hover completion.</summary>
+    [Tooltip("Material swapped onto the boundary box upon successful hover completion.")]
     public Material successMaterial; 
     private Renderer myRenderer;
     
     /// <summary>HUD text element displaying live hover countdown timer.</summary>
+    [Tooltip("World or screen-space TextMeshPro element displaying the countdown seconds.")]
     public TextMeshProUGUI timerText;
 
     /// <summary>HUD text element displaying pilot instructions.</summary>
+    [Tooltip("TextMeshPro element displaying pilot mission instructions.")]
     public TextMeshProUGUI instructionText;
 
     /// <summary>Custom instruction text shown when this checkpoint is active.</summary>
+    [Tooltip("Prompt string displayed to the pilot while this checkpoint is active.")]
     public string customInstruction = "Fly into the red box!";
 
     void Start()

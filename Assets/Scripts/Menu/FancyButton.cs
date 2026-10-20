@@ -15,32 +15,41 @@ public class FancyButton : MonoBehaviour,
     /// <summary>
     /// Scale multiplier applied when the button is hovered or selected.
     /// </summary>
+    [Tooltip("Scale multiplier applied when the button is hovered or selected.")]
+    [Range(1.0f, 1.4f)]
     public float hoverScale = 1.1f;    
 
     /// <summary>
     /// Scale multiplier applied when the button is pressed down.
     /// </summary>
+    [Tooltip("Scale multiplier applied when the button is pressed down.")]
+    [Range(0.7f, 1.0f)]
     public float clickScale = 0.95f;   
 
     /// <summary>
     /// Interpolation rate for smooth scale animation transitions.
     /// </summary>
+    [Tooltip("Speed of the smooth UI scale interpolation.")]
+    [Range(5f, 30f)]
     public float animationSpeed = 15f; 
 
     [Header("Audio Settings (Optional)")]
     /// <summary>
     /// Optional AudioSource used to play hover and click sounds.
     /// </summary>
+    [Tooltip("Optional AudioSource component for UI click and hover sounds.")]
     public AudioSource uiAudioSource;
 
     /// <summary>
     /// Audio clip played when hovering or selecting this button.
     /// </summary>
+    [Tooltip("Audio clip played upon pointer hover or laser pointer focus.")]
     public AudioClip hoverSound;
 
     /// <summary>
     /// Audio clip played when pressing or submitting this button.
     /// </summary>
+    [Tooltip("Audio clip played upon pointer click or controller trigger submit.")]
     public AudioClip clickSound;
 
     private Vector3 originalScale;

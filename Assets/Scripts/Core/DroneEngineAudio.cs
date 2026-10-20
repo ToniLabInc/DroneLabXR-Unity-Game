@@ -65,8 +65,11 @@ public class DroneEngineAudio : MonoBehaviour
     public float maxDistance = 50f;
 
     [Header("Optional References (Auto-detected if unassigned)")]
+    [Tooltip("Reference to the DroneController component. Auto-detected in parent if unassigned.")]
     [SerializeField] private DroneController droneController;
+    [Tooltip("Reference to the drone Rigidbody component. Auto-detected in parent if unassigned.")]
     [SerializeField] private Rigidbody rb;
+    [Tooltip("AudioSource component for engine sound playback. Auto-detected on this GameObject if unassigned.")]
     [SerializeField] private AudioSource audioSource;
 
     private void Awake()

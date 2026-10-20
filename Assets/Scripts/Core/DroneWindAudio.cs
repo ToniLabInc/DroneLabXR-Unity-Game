@@ -29,6 +29,7 @@ public class DroneWindAudio : MonoBehaviour
 
     [Header("Audio Tuning")]
     /// <summary>Peak volume limit for procedural or sampled wind noise.</summary>
+    [Tooltip("Peak master volume limit (0.0 to 1.0) for slipstream wind audio.")]
     [Range(0f, 1f)]
     public float maxWindVolume = 0.65f;
 

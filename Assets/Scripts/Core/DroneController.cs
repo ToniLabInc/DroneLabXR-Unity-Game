@@ -10,31 +10,50 @@ using UnityEngine.InputSystem;
 public class DroneController : MonoBehaviour
 {
     [Header("Drone Physics")]   
+    [Tooltip("Total mass of the drone in kilograms. Configures the Rigidbody mass on startup.")]
     [SerializeField] private float mass = 1.0f;
     
     [Header("Thrust Settings")]
+    [Tooltip("Maximum upward vertical thrust acceleration (m/s²) applied at 100% full throttle stick.")]
     [SerializeField] private float maxThrust = 20.0f;
+    [Tooltip("Baseline thrust acceleration (m/s²) required to counter gravity (9.81 m/s²) and maintain level hover.")]
     [SerializeField] private float hoverThrust = 9.81f; 
+    [Tooltip("SmoothDamp smoothing filter duration (seconds) for throttle transitions to simulate motor spool inertia.")]
+    [Range(0.01f, 0.5f)]
     [SerializeField] private float thrustResponseTime = 0.1f;
     
     [Header("Movement Settings")]
+    [Tooltip("Maximum allowable pitch and roll tilt angle in degrees.")]
+    [Range(10.0f, 60.0f)]
     [SerializeField] private float maxTiltAngle = 45.0f;
+    [Tooltip("SmoothDamp filter duration (seconds) for pitch and roll attitude transitions.")]
+    [Range(0.01f, 0.3f)]
     [SerializeField] private float tiltResponseTime = 0.05f;
+    [Tooltip("Lateral acceleration force multiplier applied in the direction of tilt.")]
     [SerializeField] private float lateralForceMultiplier = 30.0f;
     
     [Header("Rotation Settings")]
+    [Tooltip("Maximum yaw angular turn rate in degrees per second.")]
     [SerializeField] private float yawSpeed = 90.0f; 
+    [Tooltip("SmoothDamp filter duration (seconds) for yaw angular transitions.")]
+    [Range(0.05f, 0.5f)]
     [SerializeField] private float yawResponseTime = 0.25f;
     
     [Header("Drag Settings")]
+    [Tooltip("Aerodynamic linear drag coefficient opposing velocity to simulate air resistance.")]
     [SerializeField] private float linearDragCoefficient = 1.0f;
+    [Tooltip("Aerodynamic angular drag coefficient dampening rotational inertia.")]
     [SerializeField] private float angularDragCoefficient = 3.0f;
     
     [Header("Input Settings")]
+    [Tooltip("Stick deadzone threshold (0.0 to 1.0). Inputs below this radius are clamped to zero to prevent stick drift.")]
+    [Range(0.05f, 0.4f)]
     [SerializeField] private float inputDeadzone = 0.2f;
 
     [Header("VR Controller Inputs")]
+    [Tooltip("InputAction reference for Left Controller thumbstick (Throttle Y, Yaw X).")]
     [SerializeField] private InputActionReference leftThumbstick; 
+    [Tooltip("InputAction reference for Right Controller thumbstick (Pitch Y, Roll X).")]
     [SerializeField] private InputActionReference rightThumbstick; 
     
     [Header("VR Flight Haptics")]

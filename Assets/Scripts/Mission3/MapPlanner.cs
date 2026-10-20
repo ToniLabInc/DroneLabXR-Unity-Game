@@ -10,57 +10,73 @@ public class MapPlanner : MonoBehaviour
 {
     [Header("Map Settings")]
     /// <summary>Center origin Transform of the miniature holographic map table.</summary>
+    [Tooltip("Center origin Transform of the miniature holographic map table.")]
     public Transform miniMapCenter;
 
     /// <summary>Center origin Transform of the 1:1 scale real-world city environment.</summary>
+    [Tooltip("Center origin Transform of the 1:1 scale real-world city environment.")]
     public Transform realWorldCenter;
 
     /// <summary>Scale factor mapping miniature table units to real-world meters (e.g. 100x).</summary>
+    [Tooltip("Scale factor mapping miniature table units to real-world meters (defaults to 100x).")]
     public float scaleMultiplier = 100f;
 
     [Header("Flight Settings")]
     /// <summary>Cruise flight altitude (meters) assigned to placed waypoints.</summary>
-    [Tooltip("How high in meters the drone should fly")]
+    [Tooltip("Cruise flight altitude in meters assigned to placed waypoints.")]
+    [Range(2f, 25f)]
     public float flightAltitude = 5f;
     
     /// <summary>Cruise transit flight speed (m/s) assigned to the drone controller.</summary>
-    [Tooltip("How fast in m/s the drone should fly")]
+    [Tooltip("Cruise transit flight speed in m/s assigned to the drone.")]
+    [Range(1f, 15f)]
     public float flightSpeed = 5f;
 
     [Header("Prefabs & Links")]
     /// <summary>Miniature pin marker prefab instantiated on the holographic map.</summary>
+    [Tooltip("Miniature pin marker prefab instantiated on the holographic map.")]
     public GameObject miniWaypointPrefab;
 
     /// <summary>Full-scale 3D waypoint sphere prefab instantiated in the real-world airspace.</summary>
+    [Tooltip("Full-scale 3D waypoint sphere prefab instantiated in the real-world airspace.")]
     public GameObject realWaypointPrefab;
 
     /// <summary>Autonomous flight controller component receiving the waypoint sequence.</summary>
+    [Tooltip("AutonomousFlightController component on the drone receiving the waypoint sequence.")]
     public AutonomousFlightController droneBrain;
 
     /// <summary>Ghost holographic preview marker shown under the VR laser pointer.</summary>
+    [Tooltip("Ghost holographic preview marker shown under the VR laser pointer before clicking.")]
     public GameObject ghostMarkerPrefab;
 
     [Header("Start/Finish Auto-Markers")]
     /// <summary>Real-world drone transform tracked as the starting waypoint.</summary>
+    [Tooltip("Real-world player drone Transform tracked as the starting waypoint.")]
     public Transform realDrone; // Drag the real drone here
 
     /// <summary>Real-world final inspection target zone transform.</summary>
+    [Tooltip("Real-world final inspection target zone Transform.")]
     public Transform realFinalZone; // Drag your invisible FinalScanZone cube here
 
     /// <summary>Mini-map pin prefab representing the takeoff pad.</summary>
+    [Tooltip("Mini-map pin prefab representing the takeoff pad.")]
     public GameObject startMarkerPrefab; // E.g., a green glowing cube
 
     /// <summary>Mini-map pin prefab representing the finish/final inspection target.</summary>
+    [Tooltip("Mini-map pin prefab representing the finish/final inspection target.")]
     public GameObject finishMarkerPrefab; // E.g., a red/checkered glowing cube
 
     [Header("Input")]
     /// <summary>VR controller trigger action reference for placing waypoints.</summary>
+    [Tooltip("InputAction reference for VR trigger click to place waypoints.")]
     public InputActionReference triggerButton;
 
     /// <summary>VR controller menu action reference.</summary>
+    [Tooltip("InputAction reference for VR menu button to confirm/clear route.")]
     public InputActionReference menuButton;
 
     /// <summary>Transform representing the VR hand pointer or controller raycast origin.</summary>
+    [Tooltip("Transform representing the VR hand pointer or controller raycast origin.")]
     public Transform laserOrigin;
 
     private float lastClickTime = 0f;

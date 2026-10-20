@@ -13,16 +13,22 @@ public class Fancy3DButtons : MonoBehaviour
     /// <summary>
     /// Scale multiplier applied when an XR interactor hovers over the 3D button (defaults to 1.15).
     /// </summary>
+    [Tooltip("Scale multiplier applied when an XR ray or hand hovers over the 3D button.")]
+    [Range(1.0f, 1.5f)]
     public float hoverMultiplier = 1.15f;
 
     /// <summary>
     /// Scale multiplier applied when the button is clicked or pressed down (defaults to 0.90).
     /// </summary>
+    [Tooltip("Scale multiplier applied when the button is clicked or depressed.")]
+    [Range(0.7f, 1.0f)]
     public float clickMultiplier = 0.9f;
 
     /// <summary>
     /// Interpolation rate for smooth scale animation transitions.
     /// </summary>
+    [Tooltip("Speed of the smooth scale spring interpolation animation.")]
+    [Range(5f, 30f)]
     public float animationSpeed = 15f;
 
     /// <summary>

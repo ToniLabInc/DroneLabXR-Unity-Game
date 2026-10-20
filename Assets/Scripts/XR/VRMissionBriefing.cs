@@ -71,11 +71,16 @@ public class VRMissionBriefing : MonoBehaviour
     /// Active mission briefing mode or target. Defaults to AutoDetect.
     /// </summary>
     [Header("Mission Configuration")]
+    /// <summary>
+    /// Active mission briefing mode or target. Defaults to AutoDetect.
+    /// </summary>
+    [Tooltip("Target mission for briefing instructions. AutoDetect automatically identifies the current mission.")]
     public MissionId mission = MissionId.AutoDetect;
 
     /// <summary>
     /// Custom briefing content used when <see cref="mission"/> is set to <see cref="MissionId.Custom"/>.
     /// </summary>
+    [Tooltip("Custom briefing content data used when mission is set to Custom.")]
     public BriefingContent customContent;
 
     /// <summary>
