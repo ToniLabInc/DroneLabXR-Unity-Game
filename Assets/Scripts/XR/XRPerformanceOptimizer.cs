@@ -144,7 +144,11 @@ public class XRPerformanceOptimizer : MonoBehaviour
         // 4. Optimize shadow distance for mobile VR tile memory
         QualitySettings.shadowDistance = optimalShadowDistance;
 
-        Debug.Log($"[XRPerformanceOptimizer] Global XR Settings applied: {targetApplicationFrameRate} FPS, shadowDistance={optimalShadowDistance}m");
+        // 5. Synchronize physics fixed timestep with VR display refresh rate (1/90s = ~11.1ms)
+        // Eliminates Rigidbody flight micro-stutter in VR by matching physics steps to screen refresh 1:1
+        Time.fixedDeltaTime = 1f / targetApplicationFrameRate;
+
+        Debug.Log($"[XRPerformanceOptimizer] Global XR Settings applied: {targetApplicationFrameRate} FPS, fixedDeltaTime={Time.fixedDeltaTime:F4}s, shadowDistance={optimalShadowDistance}m");
     }
 
     /// <summary>
@@ -194,6 +198,21 @@ public class XRPerformanceOptimizer : MonoBehaviour
                 float[] cullDistances = new float[32];
                 cullDistances[propLayer] = propCullDistance;
                 cam.layerCullDistances = cullDistances;
+            }
+
+            // Strip expensive rendering passes from auxiliary cameras (StreamCamera, MiniMap, multi-drone FPV)
+            // Eliminates "Ran out of Graphics Ring Buffer space" and saves massive GPU fill-rate on Quest
+            if (cam != Camera.main && !cam.CompareTag("MainCamera"))
+            {
+                cam.allowMSAA = false; // Secondary render textures do not need 4x MSAA
+                var camData = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                if (camData != null)
+                {
+                    camData.renderShadows = false; // Prevents duplicate cascaded shadow map passes
+                    camData.renderPostProcessing = false;
+                    camData.requiresColorOption = UnityEngine.Rendering.Universal.CameraOverrideOption.Off;
+                    camData.requiresDepthOption = UnityEngine.Rendering.Universal.CameraOverrideOption.Off;
+                }
             }
         }
     }

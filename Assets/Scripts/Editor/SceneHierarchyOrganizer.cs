@@ -37,7 +37,10 @@ public static class SceneHierarchyOrganizer
         Scene activeScene = SceneManager.GetActiveScene();
         if (!activeScene.isLoaded)
         {
-            EditorUtility.DisplayDialog("Hierarchy Organizer", "No active loaded scene to organize.", "OK");
+            if (!Application.isBatchMode)
+            {
+                EditorUtility.DisplayDialog("Hierarchy Organizer", "No active loaded scene to organize.", "OK");
+            }
             return;
         }
 
@@ -66,7 +69,7 @@ public static class SceneHierarchyOrganizer
             "Assets/Scenes/Mission5.unity"
         };
 
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
         {
             return;
         }
@@ -83,11 +86,14 @@ public static class SceneHierarchyOrganizer
             Debug.Log($"[SceneHierarchyOrganizer] Organized & saved '{scene.name}' ({moved} objects categorized).");
         }
 
-        EditorUtility.DisplayDialog(
-            "Hierarchy Organizer Complete",
-            $"All active mission scenes have been successfully reorganized into standard categories!\nTotal root objects structured: {totalOrganized}",
-            "Great!"
-        );
+        if (!Application.isBatchMode)
+        {
+            EditorUtility.DisplayDialog(
+                "Hierarchy Organizer Complete",
+                $"All active mission scenes have been successfully reorganized into standard categories!\nTotal root objects structured: {totalOrganized}",
+                "Great!"
+            );
+        }
     }
 
     /// <summary>
