@@ -68,3 +68,5 @@ crashlytics-build.properties
 # JetBrains IDE
 .idea/
 
+ORO_5G_Metrics/
+

@@ -1,0 +1,2 @@
+/home/bill/Documents/unity_projects/DroneLabXR/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/src/main/cpp/CMakeLists.txt
+/home/bill/Documents/unity_projects/DroneLabXR/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/src/main/cpp/GameActivity/CMakeLists.txt
